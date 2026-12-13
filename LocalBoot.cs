@@ -1,0 +1,54 @@
+using System;
+using System.IO;
+using System.Threading;
+using UnityEngine;
+using ICSharpCode.SharpZipLib.Zip;
+public static class LocalBoot {
+ static AndroidJavaObject process;
+ static int port;
+ static void Unpack(string dir,string apk){
+    string marker=dir+"/build-a01";
+    if(File.Exists(marker)&&File.Exists(dir+"/bin/python3.13"))return;
+    Directory.CreateDirectory(dir);
+    ZipFile z=new ZipFile(apk);
+    try {
+      byte[] buf=new byte[131072];
+      foreach(ZipEntry entry in z) {
+        string n=entry.Name;
+        if(!n.StartsWith("assets/local/")||entry.IsDirectory)continue;
+        string rel=n.Substring(13);
+        if(rel.Contains("..")||rel.StartsWith("/"))throw new Exception("Bad local file");
+        string dest=dir+"/"+rel;
+        Directory.CreateDirectory(Path.GetDirectoryName(dest));
+        using(Stream input=z.GetInputStream(entry))
+        using(Stream output=File.Create(dest)){
+            int len;
+            while((len=input.Read(buf,0,buf.Length))>0) output.Write(buf,0,len);
+        }
+      }
+    }finally{z.Close();}
+    AndroidJavaObject bin=new AndroidJavaObject("java.io.File",dir+"/bin/python3.13");
+    if(!bin.Call<bool>("setExecutable",true,true))throw new Exception("Cannot set runtime executable");
+    File.WriteAllText(marker,"1");
+ }
+ public static int Start(){
+   try{
+    if(process!=null){
+      try{process.Call<int>("exitValue");process=null;}catch(Exception){return port;}
+    }
+    AndroidJavaObject act=new AndroidJavaClass("com.unity3d.player.UnityPlayer").GetStatic<AndroidJavaObject>("currentActivity");
+    string dir=act.Call<AndroidJavaObject>("getFilesDir").Call<string>("getAbsolutePath")+"/local";
+    Unpack(dir,act.Call<string>("getPackageCodePath"));
+    string ready=dir+"/ready";
+    if(File.Exists(ready)) File.Delete(ready);
+    int pid=new AndroidJavaClass("android.os.Process").CallStatic<int>("myPid");
+    AndroidJavaObject rt=new AndroidJavaClass("java.lang.Runtime").CallStatic<AndroidJavaObject>("getRuntime");
+    process=rt.Call<AndroidJavaObject>("exec",dir+"/bin/python3.13 -B -S "+dir+"/boot.py "+pid);
+    for(int i=0;i<150;i++){
+      if(File.Exists(ready)){port=int.Parse(File.ReadAllText(ready));return port;}
+      Thread.Sleep(30);
+    }
+    throw new Exception("Local server timed out");
+   }catch(Exception ex){Debug.LogError("Offline boot: "+ex);return 0;}
+ }
+}
