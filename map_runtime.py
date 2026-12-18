@@ -97,13 +97,51 @@ class Terrain(PracticeGeometry):
     def clear_path(self, start, end, clearance=0):
         if not clearance:
             return super().clear_path(start,end)
-        dx,dz=end[0]-start[0],end[2]-start[2]
-        steps=max(1,math.ceil(max(abs(dx),abs(dz))*1.5))
-        for i in range(steps+1):
-            x,z=round(start[0]+dx*i/steps),round(start[2]+dz*i/steps)
-            if not (0<=x<self.width and 0<=z<self.width) or self.free[z*self.width+x] < 10*(clearance+.55):
+        # Traverse every clearance-grid cell crossed by the segment. Sampling at
+        # fixed intervals can skip a blocked cell near a corner, even though a
+        # short movement on that same segment collides with it.
+        sx, sz = start[0], start[2]
+        ex, ez = end[0], end[2]
+        dx, dz = ex - sx, ez - sz
+        x, z = math.floor(sx + .5), math.floor(sz + .5)
+        end_x, end_z = math.floor(ex + .5), math.floor(ez + .5)
+        step_x = 1 if dx > 0 else -1
+        step_z = 1 if dz > 0 else -1
+        delta_x = 1 / abs(dx) if dx else math.inf
+        delta_z = 1 / abs(dz) if dz else math.inf
+        next_x = (x + .5 * step_x - sx) / dx if dx else math.inf
+        next_z = (z + .5 * step_z - sz) / dz if dz else math.inf
+        minimum = 10 * (clearance + .55)
+
+        def free_cell(cx, cz):
+            return (0 <= cx < self.width and 0 <= cz < self.width
+                    and self.free[cz * self.width + cx] >= minimum)
+
+        while True:
+            if not free_cell(x, z):
                 return False
-        return True
+            if (x, z) == (end_x, end_z):
+                return True
+            if x == end_x:
+                z += step_z
+                next_z += delta_z
+            elif z == end_z:
+                x += step_x
+                next_x += delta_x
+            elif abs(next_x - next_z) < 1e-9:
+                # A corner crossing touches both adjacent cells.
+                if not free_cell(x + step_x, z) or not free_cell(x, z + step_z):
+                    return False
+                x += step_x
+                z += step_z
+                next_x += delta_x
+                next_z += delta_z
+            elif next_x < next_z:
+                x += step_x
+                next_x += delta_x
+            else:
+                z += step_z
+                next_z += delta_z
 
     def world_hit(self, start, delta, clearance=0.0):
         x,_,z=start

@@ -47,21 +47,85 @@ GIFT_SHOP = {
     # currency=2 是钻石（balances[1]），reward=5 是「直接加合金」那一路（balances[2]），
     # 图标沿用 342（合金大礼包那颗），分页按 currency 落在钻石页。
     920003: ("超级合金大礼包", "获得30000合金", 342, 2, 2000, 1, 5, 30000),
+    # Offline ticket packs. One pack funds one ten-shot round.
+    920004: ("普通打靶弹礼包", "普通打靶场使用，含初级打靶弹×10", 343, 1, 5000, 10, 8021, 10),
+    920005: ("黄金打靶弹礼包", "黄金打靶场使用，含中级打靶弹×10", 344, 2, 200, 10, 8022, 10),
+    920006: ("钻石打靶弹礼包", "钻石打靶场使用，含高级打靶弹×10", 345, 2, 500, 10, 8023, 10),
+    920007: ("炮弹大礼包", "含燃烧弹×8、高爆弹×8、修理箱×4", 418, 2, 20, 5, 9013, 1),
+    920008: ("新三坦图纸宝箱", "开启获得50合金和一张随机新三坦图纸", 418, 2, 50, 5, 9011, 1),
 }
+
+# Original shop preview item -> crew standard. Deliver the member directly.
+SHOP_CREW = {
+    6002: (3409, "朱可夫(强)"),
+    6005: (3500, "铁木辛格(强)"),
+    6006: (3501, "崔可夫(强)"),
+    6008: (3503, "巴顿(强)"),
+    6009: (3504, "麦克阿瑟(强)"),
+    6012: (3505, "冯·博克(强)"),
+    6028: (3521, "米斯特罗夫(强)"),
+    6029: (3522, "利斯特(强)"),
+    6030: (3523, "巴巴贾尼扬(强)"),
+    6032: (3525, "科涅夫(强)"),
+    6034: (3527, "汉斯·瓦伦丁(强)"),
+    6010: (3407, "古德里安(神)"),
+    6011: (3408, "曼施坦因(神)"),
+    6035: (3528, "马歇尔(神)"),
+    6036: (3529, "罗科索夫斯基(神)"),
+    6037: (3530, "隆美尔(神)"),
+    6043: (3532, "图哈切夫斯基(神)"),
+}
+
+for preview, (standard, name) in SHOP_CREW.items():
+    price, limit = (9999, 1) if name.endswith("(神)") else (3000, 2)
+    GIFT_SHOP[930000 + standard] = (name, "购买后直接加入成员列表，初始等级1级",
+                                    366, 2, price, limit, preview, 1)
+
 CANNON_PACK_ITEMS = {1101: 8, 1102: 8, 2050: 4}
 # Offline shop prices in coins. The original shop inventory and buy prices were server data.
 AMMO_SHOP_PRICES = {
-    1000: 1000, 1010: 3000, 1020: 3000, 1030: 1000, 1040: 1200,
+    1000: 1000, 1010: 3000, 1020: 3000, 1030: 1000, 1040: 1200, 1050: 1500,
     1100: 1000, 1101: 1000, 1102: 1000,
-    2000: 1000, 2040: 3000, 2050: 1000, 3000: 3000,
+    2000: 1000, 2040: 3000, 2050: 1000, 2090: 1000, 3000: 3000,
 }
+MEDAL_BOX = 9025
+DAILY_MEDAL_BOXES = 3
 WAREHOUSE_BOX_REWARDS = {
+    MEDAL_BOX: {7: 5},
     9001: {2000: 1, 1000: 1, 1101: 1},
     9005: {2000: 1, 1102: 1, 1101: 1},
     9013: CANNON_PACK_ITEMS,
     9017: CANNON_PACK_ITEMS,
 }
 WAREHOUSE_FIXED_REWARDS_ONLY = {9001, 9005}
+# Original warehouse reward item IDs and their matching standard member/tank IDs.
+TASK_CREW_ITEMS = {
+    **{item: std for item, (std, _) in SHOP_CREW.items()},
+    6007: 3502, 6003: 3401, 6016: 2404, 6018: 1401,
+    6013: 1402, 6014: 2402, 6015: 3404, 6017: 2401, 6019: 1404, 6020: 3402,
+    **{6501 + i: 5001 + i for i in range(8)},
+}
+TASK_TANK_ITEMS = {
+    7015: "103", 7016: "118", 7017: "69", 7018: "27", 7019: "28",
+    7020: "35", 7021: "107", 7022: "31", 7023: "104", 7024: "111",
+    7025: "73", 7030: "66", 7031: "112", 7032: "700", 7033: "701",
+    7034: "702", 7036: "704", 7037: "705", 7038: "706", 7040: "708",
+    7041: "709", 7042: "710", 7045: "186", 7052: "185",
+}
+TASK_LIMITED_TANK_ITEMS = {
+    11004: "136", 11005: "137", 11006: "138", 11007: "139", 11008: "140",
+    11010: "142", 11011: "143", 11012: "144", 11014: "146", 11016: "148",
+}
+TASK_BOX_CHOICES = {
+    9009: tuple(TASK_LIMITED_TANK_ITEMS),
+    9012: (9036, 9037, 9038),
+    9036: (7019, 7023, 7030, 7032, 7033, 7034, 7045),
+    9037: (7017, 7021, 7022, 7036, 7037, 7038, 7052),
+    9038: (7020, 7024, 7025, 7031, 7040, 7041, 7042),
+    9040: tuple(range(6501, 6509)),
+    9043: tuple(SHOP_CREW),
+}
+
 SHOP_TIMEZONE = timezone(timedelta(hours=8))
 # 2026-12-01 13:22：官方商城按每天早上 5 点换天，不是零点。
 SHOP_RESET_HOUR = 5
@@ -147,9 +211,10 @@ DAILY_TASKS = (
     (3003, "参与战斗", "battles", 3, ((1, 624), (3, 431))),
     (3004, "赢得胜利", "wins", 2, ((1, 689), (3, 476))),
     (3005, "击败敌人", "kills", 6, ((1, 738), (3, 510))),
+    (3006, "每日五胜", "wins", 5, ((MEDAL_BOX, DAILY_MEDAL_BOXES),)),
 )
-# Offline milestones. Unverified original thresholds and rewards are not inferred.
-MAIN_TASKS = (
+# Legacy task IDs retained for old-save experience migration.
+LEGACY_MAIN_TASKS = (
     (1001, "初出茅庐", "battles", 1, ((1, 1000), (3, 500))),
     (1002, "小试身手", "kills", 1, ((1, 1200), (3, 600))),
     (1003, "只为一胜", "wins", 1, ((1, 1500), (3, 750))),
@@ -163,7 +228,7 @@ MAIN_TASKS = (
     (1011, "连战连捷", "wins", 10, ((1, 5000), (3, 2500))),
     (1012, "百炼成钢", "battles", 20, ((1, 6000), (3, 3000))),
 )
-BRANCH_TASKS = (
+LEGACY_BRANCH_TASKS = (
     (2001, "招兵买马", "recruit", 3, ((1, 1500), (3, 750))),
     (2002, "技术改良", "technology", 3, ((1, 1800), (5, 150))),
     (2003, "空投补给", "drops", 1, ((1, 2000), (5, 200))),
@@ -171,6 +236,286 @@ BRANCH_TASKS = (
     (2005, "战场补给员", "drops", 5, ((1, 3000), (5, 400))),
     (2006, "技术骨干", "technology", 10, ((1, 3500), (5, 500))),
     (2007, "装甲攻坚", "damage", 50000, ((1, 4000), (5, 600))),
+)
+# Main and branch task data from the supplied player archive.
+MAIN_TASKS = (
+    (1, "初出茅庐", "battles", 1, ((1, 1000), (3, 500))),
+    (2, "战场新兵", "battles", 2, ((1, 1040), (3, 550))),
+    (3, "小试身手", "kills", 1, ((1, 1081), (3, 605))),
+    (4, "再展雄风", "kills", 2, ((1, 1124), (3, 665))),
+    (5, "只为一胜", "wins", 1, ((1, 1168), (3, 731))),
+    (6, "乘胜追击", "wins", 2, ((1, 1214), (3, 804))),
+    (7, "战场英姿", "round_kills", 1, ((1, 1262), (3, 884))),
+    (8, "威震沙场", "round_kills", 2, ((1, 1312), (3, 972))),
+    (9, "战火震天", "battles", 3, ((1, 1364), (3, 1069))),
+    (10, "果断出击", "kills", 3, ((1, 1418), (3, 1175))),
+    (11, "捷报频传1", "wins", 2, ((1, 1474), (3, 1292))),
+    (12, "钢铁巨兽", "round_kills", 2, ((1, 1532), (3, 1421))),
+    (13, "醉卧沙场", "battles", 4, ((1, 1593), (3, 1563))),
+    (14, "浴血奋战1", "kills", 4, ((1, 1656), (3, 1719))),
+    (15, "捷报频传2", "wins", 2, ((1, 1722), (3, 1890))),
+    (16, "名将风采1", "recruit", 1, ((1, 1790), (3, 2079))),
+    (17, "战场争锋1", "round_kills", 2, ((1, 1861), (3, 2286))),
+    (18, "熟练战阵1", "battles", 5, ((1, 1935), (3, 2514))),
+    (19, "浴血奋战2", "kills", 5, ((1, 2012), (3, 2765))),
+    (20, "捷报频传3", "wins", 3, ((1, 2092), (3, 3041))),
+    (21, "名将风采2", "recruit", 1, ((1, 2175), (5, 300))),
+    (22, "战场争锋2", "round_kills", 2, ((1, 2262), (5, 330))),
+    (23, "熟练战阵2", "battles", 6, ((1, 2352), (5, 363))),
+    (24, "浴血奋战3", "kills", 6, ((1, 2446), (5, 399))),
+    (25, "捷报频传4", "wins", 3, ((1, 2543), (5, 438))),
+    (26, "名将风采3", "recruit", 1, ((1, 2644), (5, 481))),
+    (27, "战场争锋3", "round_kills", 3, ((1, 2749), (5, 529))),
+    (28, "卫冕冠军1", "mvp", 1, ((1, 2858), (5, 581))),
+    (29, "熟练战阵3", "battles", 7, ((1, 2972), (5, 639))),
+    (30, "浴血奋战4", "kills", 7, ((1, 3090), (5, 702))),
+    (31, "捷报频传5", "wins", 3, ((1, 3213), (5, 772))),
+    (32, "名将风采4", "recruit", 2, ((1, 3341), (5, 849))),
+    (33, "战场争锋4", "round_kills", 3, ((1, 3474), (5, 933))),
+    (34, "卫冕冠军2", "mvp", 1, ((1, 3612), (5, 1026))),
+    (35, "熟练战阵4", "battles", 8, ((1, 3756), (5, 1128))),
+    (36, "浴血奋战5", "kills", 8, ((1, 3906), (5, 1240))),
+    (37, "捷报频传6", "wins", 4, ((1, 4062), (5, 1364))),
+    (38, "名将风采5", "recruit", 2, ((1, 4224), (5, 1500))),
+    (39, "卫冕冠军3", "mvp", 2, ((1, 4392), (5, 1650))),
+    (40, "战场争锋5", "round_kills", 3, ((1, 4567), (5, 1815))),
+    (41, "熟练战阵5", "battles", 10, ((1, 4749), (9013, 1))),
+    (42, "浴血奋战6", "kills", 15, ((1, 4938), (9013, 1))),
+    (43, "捷报频传7", "wins", 5, ((1, 5135), (9013, 1))),
+    (44, "卫冕冠军4", "mvp", 2, ((1, 5340), (9013, 2))),
+    (45, "战场争锋6", "round_kills", 4, ((1, 5553), (9013, 2))),
+    (46, "熟练战阵6", "battles", 12, ((1, 5775), (9013, 2))),
+    (47, "浴血奋战7", "kills", 20, ((1, 6006), (9013, 3))),
+    (48, "捷报频传8", "wins", 7, ((1, 6246), (9013, 3))),
+    (49, "卫冕冠军5", "mvp", 3, ((1, 6495), (9013, 3))),
+    (50, "战场争锋7", "round_kills", 4, ((1, 6754), (9023, 3))),
+    (51, "熟练战阵7", "battles", 14, ((1, 7024), (9023, 3))),
+    (52, "浴血奋战8", "kills", 30, ((1, 7304), (9023, 3))),
+    (53, "捷报频传9", "wins", 8, ((1, 7596), (9023, 6))),
+    (54, "卫冕冠军6", "mvp", 3, ((1, 7899), (9023, 6))),
+    (55, "战场争锋8", "round_kills", 5, ((1, 8214), (9023, 6))),
+    (56, "熟练战阵8", "battles", 17, ((1, 8542), (9023, 9))),
+    (57, "浴血奋战9", "kills", 40, ((1, 8883), (9023, 9))),
+    (58, "捷报频传10", "wins", 9, ((1, 9238), (9023, 9))),
+    (59, "卫冕冠军7", "mvp", 3, ((1, 9607), (9013, 4))),
+    (60, "战场争锋9", "round_kills", 6, ((1, 9991), (9013, 4))),
+    (61, "熟练战阵9", "battles", 20, ((1, 10390), (9013, 5))),
+    (62, "浴血奋战10", "kills", 50, ((1, 10805), (9013, 5))),
+    (63, "捷报频传11", "wins", 10, ((1, 11237), (9013, 6))),
+    (64, "卫冕冠军8", "mvp", 4, ((1, 11686), (9013, 6))),
+    (65, "战场争锋10", "round_kills", 7, ((1, 12153), (9023, 12))),
+    (66, "熟练战阵10", "battles", 30, ((1, 12639), (9023, 12))),
+    (67, "浴血奋战11", "kills", 60, ((1, 13144), (9023, 15))),
+    (68, "捷报频传12", "wins", 15, ((1, 13669), (9023, 15))),
+    (69, "卫冕冠军9", "mvp", 5, ((1, 14215), (9023, 18))),
+    (70, "战场争锋11", "round_kills", 8, ((1, 14783), (9023, 18))),
+    (71, "熟练战阵11", "battles", 40, ((1, 15374), (9010, 1))),
+    (72, "浴血奋战12", "kills", 80, ((1, 15988), (9010, 1))),
+    (73, "捷报频传13", "wins", 20, ((1, 16627), (9010, 1))),
+    (74, "卫冕冠军10", "mvp", 6, ((1, 17292), (9010, 1))),
+    (75, "战场争锋12", "round_kills", 9, ((1, 17983), (6007, 2))),
+    (76, "熟练战阵12", "battles", 60, ((1, 18702), (6007, 2))),
+    (77, "浴血奋战13", "kills", 120, ((1, 19450), (6007, 2))),
+    (78, "捷报频传14", "wins", 30, ((1, 20228), (6007, 2))),
+    (79, "卫冕冠军11", "mvp", 7, ((1, 21037), (9010, 2))),
+    (80, "战场争锋13", "round_kills", 10, ((1, 21878), (9010, 2))),
+    (81, "熟练战阵13", "battles", 80, ((1, 22753), (9010, 2))),
+    (82, "浴血奋战14", "kills", 160, ((1, 23663), (9010, 2))),
+    (83, "捷报频传15", "wins", 40, ((1, 24609), (9045, 1))),
+    (84, "卫冕冠军12", "mvp", 8, ((1, 25593), (9045, 1))),
+    (85, "战场争锋14", "round_kills", 11, ((1, 26616), (9045, 1))),
+    (86, "熟练战阵14", "battles", 100, ((1, 27680), (9045, 1))),
+    (87, "浴血奋战15", "kills", 200, ((1, 28787), (6018, 1))),
+    (88, "捷报频传16", "wins", 50, ((1, 29938), (6003, 1))),
+    (89, "卫冕冠军13", "mvp", 10, ((1, 31135), (6016, 1))),
+    (90, "战场争锋15", "round_kills", 12, ((1, 32380), (7015, 1))),
+    (91, "熟练战阵15", "battles", 130, ((1, 33675), (6018, 1))),
+    (92, "浴血奋战16", "kills", 260, ((1, 35022), (6003, 1))),
+    (93, "捷报频传17", "wins", 65, ((1, 36422), (6016, 1))),
+    (94, "卫冕冠军14", "mvp", 13, ((1, 37878), (7016, 1))),
+    (95, "战场争锋16", "round_kills", 13, ((1, 39393), (6018, 2))),
+    (96, "熟练战阵16", "battles", 160, ((1, 40968), (6003, 2))),
+    (97, "浴血奋战17", "kills", 320, ((1, 42606), (6016, 2))),
+    (98, "捷报频传18", "wins", 80, ((1, 44310), (7018, 1))),
+    (99, "卫冕冠军15", "mvp", 16, ((1, 46082), (6002, 1))),
+    (100, "战场争锋17", "round_kills", 14, ((1, 47925), (6012, 1))),
+    (101, "熟练战阵17", "battles", 200, ((1, 49842), (6009, 1))),
+    (102, "浴血奋战18", "kills", 400, ((1, 51835), (7017, 1))),
+    (103, "捷报频传19", "wins", 100, ((1, 53908), (6002, 1))),
+    (104, "卫冕冠军16", "mvp", 20, ((1, 56064), (6012, 1))),
+    (105, "战场争锋18", "round_kills", 15, ((1, 58306), (6009, 1))),
+    (106, "熟练战阵18", "battles", 250, ((1, 60638), (7019, 1))),
+    (107, "浴血奋战19", "kills", 500, ((1, 63063), (9045, 2))),
+    (108, "捷报频传20", "wins", 125, ((1, 65585), (9045, 2))),
+    (109, "卫冕冠军17", "mvp", 25, ((1, 68208), (9045, 2))),
+    (110, "战场争锋19", "round_kills", 16, ((1, 70936), (9045, 2))),
+    (111, "熟练战阵19", "battles", 300, ((1, 73773), (7021, 1))),
+    (112, "浴血奋战20", "kills", 600, ((1, 76723), (9043, 1))),
+    (113, "捷报频传21", "wins", 150, ((1, 79791), (9043, 1))),
+    (114, "卫冕冠军18", "mvp", 30, ((1, 82982), (9043, 1))),
+    (115, "战场争锋20", "round_kills", 17, ((1, 86301), (9043, 1))),
+    (116, "熟练战阵20", "battles", 400, ((1, 89753), (7020, 1))),
+    (117, "浴血奋战21", "kills", 800, ((1, 93343), (6010, 1))),
+    (118, "捷报频传22", "wins", 200, ((1, 97076), (6036, 1))),
+    (119, "卫冕冠军19", "mvp", 40, ((1, 100959), (6035, 1))),
+    (120, "战场争锋21", "round_kills", 18, ((1, 104997), (7023, 1))),
+    (121, "熟练战阵21", "battles", 600, ((1, 109196), (9045, 3))),
+    (122, "浴血奋战22", "kills", 1200, ((1, 113563), (9045, 3))),
+    (123, "捷报频传23", "wins", 300, ((1, 118105), (7022, 1))),
+    (124, "卫冕冠军20", "mvp", 60, ((1, 122829), (9045, 3))),
+    (125, "战场争锋22", "round_kills", 19, ((1, 127742), (9045, 3))),
+    (126, "熟练战阵22", "battles", 800, ((1, 132851), (9045, 3))),
+    (127, "浴血奋战23", "kills", 1600, ((1, 138165), (7025, 1))),
+    (128, "捷报频传24", "wins", 400, ((1, 143691), (9040, 1))),
+    (129, "卫冕冠军21", "mvp", 80, ((1, 149438), (6037, 1))),
+    (130, "战场争锋23", "round_kills", 20, ((1, 155415), (6043, 1))),
+)
+BRANCH_TASKS = (
+    (2101, "战与火的洗礼1", "battles", 1, ((1, 1000), (3, 400))),
+    (2102, "战与火的洗礼2", "battles", 2, ((1, 1125), (3, 480))),
+    (2103, "战与火的洗礼3", "battles", 3, ((1, 1265), (3, 576))),
+    (2104, "战与火的洗礼4", "battles", 5, ((1, 1423), (3, 691))),
+    (2105, "战与火的洗礼5", "battles", 10, ((1, 1600), (3, 829))),
+    (2106, "战与火的洗礼6", "battles", 20, ((1, 1800), (5, 300))),
+    (2107, "战与火的洗礼7", "battles", 30, ((1, 2025), (5, 360))),
+    (2108, "战与火的洗礼8", "battles", 50, ((1, 2278), (5, 432))),
+    (2109, "战与火的洗礼9", "battles", 70, ((1, 2562), (5, 518))),
+    (2110, "战与火的洗礼10", "battles", 100, ((1, 2882), (5, 621))),
+    (2111, "战与火的洗礼11", "battles", 150, ((1, 3242), (9013, 1))),
+    (2112, "战与火的洗礼12", "battles", 200, ((1, 3647), (9013, 2))),
+    (2113, "战与火的洗礼13", "battles", 300, ((1, 4102), (9023, 3))),
+    (2114, "战与火的洗礼14", "battles", 400, ((1, 4614), (9023, 6))),
+    (2115, "战与火的洗礼15", "battles", 500, ((1, 5190), (9013, 3))),
+    (2116, "战与火的洗礼16", "battles", 600, ((1, 5838), (9013, 4))),
+    (2117, "战与火的洗礼17", "battles", 800, ((1, 6567), (9023, 9))),
+    (2118, "战与火的洗礼18", "battles", 1000, ((1, 7387), (9023, 12))),
+    (2119, "战与火的洗礼19", "battles", 1500, ((1, 8310), (9011, 4))),
+    (2120, "战与火的洗礼20", "battles", 2000, ((1, 9348), (9009, 1))),
+    (2121, "战与火的洗礼21", "battles", 2200, ((1, 10516), (9010, 1))),
+    (2122, "战与火的洗礼22", "battles", 2500, ((1, 11830), (9025, 1))),
+    (2123, "战与火的洗礼23", "battles", 2700, ((1, 13308), (9045, 1))),
+    (2124, "战与火的洗礼24", "battles", 3000, ((1, 14971), (9012, 1))),
+    (2125, "战与火的洗礼25", "battles", 3500, ((1, 16842), (9043, 1))),
+    (2126, "战与火的洗礼26", "battles", 4000, ((1, 18947), (9043, 1))),
+    (2127, "为胜利而战1", "wins", 1, ((1, 1000), (3, 400))),
+    (2128, "为胜利而战2", "wins", 2, ((1, 1125), (3, 480))),
+    (2129, "为胜利而战3", "wins", 3, ((1, 1265), (3, 576))),
+    (2130, "为胜利而战4", "wins", 4, ((1, 1423), (3, 691))),
+    (2131, "为胜利而战5", "wins", 5, ((1, 1600), (3, 829))),
+    (2132, "为胜利而战6", "wins", 10, ((1, 1800), (5, 300))),
+    (2133, "为胜利而战7", "wins", 15, ((1, 2025), (5, 360))),
+    (2134, "为胜利而战8", "wins", 25, ((1, 2278), (5, 432))),
+    (2135, "为胜利而战9", "wins", 35, ((1, 2562), (5, 518))),
+    (2136, "为胜利而战10", "wins", 50, ((1, 2882), (5, 621))),
+    (2137, "为胜利而战11", "wins", 75, ((1, 3242), (9013, 1))),
+    (2138, "为胜利而战12", "wins", 100, ((1, 3647), (9013, 2))),
+    (2139, "为胜利而战13", "wins", 150, ((1, 4102), (9023, 3))),
+    (2140, "为胜利而战14", "wins", 200, ((1, 4614), (9023, 6))),
+    (2141, "为胜利而战15", "wins", 250, ((1, 5190), (9013, 3))),
+    (2142, "为胜利而战16", "wins", 300, ((1, 5838), (9013, 4))),
+    (2143, "为胜利而战17", "wins", 400, ((1, 6567), (9023, 9))),
+    (2144, "为胜利而战18", "wins", 500, ((1, 7387), (9023, 12))),
+    (2145, "为胜利而战19", "wins", 750, ((1, 8310), (9011, 4))),
+    (2146, "为胜利而战20", "wins", 1000, ((1, 9348), (9009, 1))),
+    (2147, "为胜利而战21", "wins", 1100, ((1, 10516), (9010, 1))),
+    (2148, "为胜利而战22", "wins", 1250, ((1, 11830), (9025, 1))),
+    (2149, "为胜利而战23", "wins", 1350, ((1, 13308), (9045, 1))),
+    (2150, "为胜利而战24", "wins", 1500, ((1, 14971), (9012, 1))),
+    (2151, "为胜利而战25", "wins", 1750, ((1, 16842), (9043, 1))),
+    (2152, "为胜利而战26", "wins", 2000, ((1, 18947), (9043, 1))),
+    (2153, "战场收割机1", "round_kills", 1, ((1, 1000), (3, 400))),
+    (2154, "战场收割机2", "round_kills", 2, ((1, 1125), (3, 480))),
+    (2155, "战场收割机3", "round_kills", 3, ((1, 1265), (3, 576))),
+    (2156, "战场收割机4", "round_kills", 4, ((1, 1423), (3, 691))),
+    (2157, "战场收割机5", "round_kills", 5, ((1, 1600), (3, 829))),
+    (2158, "战场收割机6", "round_kills", 6, ((1, 1800), (3, 994))),
+    (2159, "战场收割机7", "round_kills", 7, ((1, 2025), (3, 1192))),
+    (2160, "战场收割机8", "round_kills", 8, ((1, 2278), (5, 300))),
+    (2161, "战场收割机9", "round_kills", 9, ((1, 2562), (5, 360))),
+    (2162, "战场收割机10", "round_kills", 10, ((1, 2882), (5, 432))),
+    (2163, "战场收割机11", "round_kills", 12, ((1, 3242), (5, 518))),
+    (2164, "战场收割机12", "round_kills", 14, ((1, 3647), (5, 621))),
+    (2165, "战场收割机13", "round_kills", 16, ((1, 4102), (5, 745))),
+    (2166, "战场收割机14", "round_kills", 18, ((1, 4614), (5, 894))),
+    (2167, "战场收割机15", "round_kills", 20, ((1, 5190), (9013, 1))),
+    (2168, "战场收割机16", "round_kills", 23, ((1, 5838), (9013, 2))),
+    (2169, "战场收割机17", "round_kills", 26, ((1, 6567), (9023, 3))),
+    (2170, "战场收割机18", "round_kills", 29, ((1, 7387), (9023, 6))),
+    (2171, "战场收割机19", "round_kills", 32, ((1, 8310), (9013, 3))),
+    (2172, "战场收割机20", "round_kills", 36, ((1, 9348), (9013, 4))),
+    (2173, "战场收割机21", "round_kills", 40, ((1, 10516), (9013, 5))),
+    (2174, "战场收割机22", "round_kills", 45, ((1, 11830), (9023, 9))),
+    (2175, "战场收割机23", "round_kills", 50, ((1, 13308), (9023, 12))),
+    (2176, "战场收割机24", "round_kills", 55, ((1, 14971), (9023, 15))),
+    (2177, "战场收割机25", "round_kills", 60, ((1, 16842), (9011, 4))),
+    (2178, "战场收割机26", "round_kills", 65, ((1, 18947), (9009, 1))),
+    (2179, "战场收割机27", "round_kills", 70, ((1, 21315), (9010, 1))),
+    (2180, "战场收割机28", "round_kills", 75, ((1, 23979), (9025, 1))),
+    (2181, "战场收割机29", "round_kills", 80, ((1, 26976), (9045, 1))),
+    (2182, "战场收割机30", "round_kills", 85, ((1, 30348), (9012, 1))),
+    (2183, "战场收割机31", "round_kills", 90, ((1, 34141), (9043, 1))),
+    (2184, "战场收割机32", "round_kills", 95, ((1, 38408), (6010, 1))),
+    (2185, "战场收割机33", "round_kills", 100, ((1, 43209), (9040, 1))),
+    (2186, "钢铁英姿1", "kills", 1, ((1, 1000), (3, 400))),
+    (2187, "钢铁英姿2", "kills", 2, ((1, 1125), (3, 480))),
+    (2188, "钢铁英姿3", "kills", 3, ((1, 1265), (3, 576))),
+    (2189, "钢铁英姿4", "kills", 6, ((1, 1423), (3, 691))),
+    (2190, "钢铁英姿5", "kills", 8, ((1, 1600), (3, 829))),
+    (2191, "钢铁英姿6", "kills", 10, ((1, 1800), (3, 994))),
+    (2192, "钢铁英姿7", "kills", 15, ((1, 2025), (3, 1192))),
+    (2193, "钢铁英姿8", "kills", 20, ((1, 2278), (3, 1430))),
+    (2194, "钢铁英姿9", "kills", 30, ((1, 2562), (3, 1716))),
+    (2195, "钢铁英姿10", "kills", 40, ((1, 2882), (3, 2059))),
+    (2196, "钢铁英姿11", "kills", 50, ((1, 3242), (5, 300))),
+    (2197, "钢铁英姿12", "kills", 70, ((1, 3647), (5, 360))),
+    (2198, "钢铁英姿13", "kills", 100, ((1, 4102), (5, 432))),
+    (2199, "钢铁英姿14", "kills", 150, ((1, 4614), (5, 518))),
+    (2200, "钢铁英姿15", "kills", 200, ((1, 5190), (5, 621))),
+    (2201, "钢铁英姿16", "kills", 250, ((1, 5838), (5, 745))),
+    (2202, "钢铁英姿17", "kills", 300, ((1, 6567), (5, 894))),
+    (2203, "钢铁英姿18", "kills", 400, ((1, 7387), (5, 1072))),
+    (2204, "钢铁英姿19", "kills", 500, ((1, 8310), (5, 1290))),
+    (2205, "钢铁英姿20", "kills", 600, ((1, 9348), (5, 1543))),
+    (2206, "钢铁英姿21", "kills", 700, ((1, 10516), (9013, 1))),
+    (2207, "钢铁英姿22", "kills", 800, ((1, 11830), (9013, 2))),
+    (2208, "钢铁英姿23", "kills", 1000, ((1, 13308), (9023, 3))),
+    (2209, "钢铁英姿24", "kills", 1200, ((1, 14971), (9023, 6))),
+    (2210, "钢铁英姿25", "kills", 1400, ((1, 16842), (9013, 3))),
+    (2211, "钢铁英姿26", "kills", 1700, ((1, 18947), (9013, 4))),
+    (2212, "钢铁英姿27", "kills", 2000, ((1, 21315), (9013, 5))),
+    (2213, "钢铁英姿28", "kills", 2500, ((1, 23979), (9023, 9))),
+    (2214, "钢铁英姿29", "kills", 3000, ((1, 26976), (9023, 12))),
+    (2215, "钢铁英姿30", "kills", 3500, ((1, 30348), (9023, 15))),
+    (2216, "钢铁英姿31", "kills", 4000, ((1, 34141), (9011, 4))),
+    (2217, "钢铁英姿32", "kills", 5000, ((1, 38408), (9011, 5))),
+    (2218, "钢铁英姿33", "kills", 6000, ((1, 43209), (9009, 1))),
+    (2219, "钢铁英姿34", "kills", 7000, ((1, 48610), (9010, 1))),
+    (2220, "钢铁英姿35", "kills", 8000, ((1, 54686), (9025, 1))),
+    (2221, "钢铁英姿36", "kills", 9000, ((1, 61521), (9045, 1))),
+    (2222, "钢铁英姿37", "kills", 10000, ((1, 69211), (9012, 1))),
+    (2223, "钢铁英姿38", "kills", 11000, ((1, 77862), (9043, 1))),
+    (2224, "钢铁英姿39", "kills", 12000, ((1, 87594), (9043, 1))),
+    (2225, "钢铁英姿40", "kills", 13000, ((1, 98543), (6011, 1))),
+    (2226, "千军易得一将难求1", "recruit", 1, ((1, 1000), (3, 400))),
+    (2227, "千军易得一将难求2", "recruit", 2, ((1, 1125), (3, 480))),
+    (2228, "千军易得一将难求3", "recruit", 3, ((1, 1265), (3, 576))),
+    (2229, "千军易得一将难求4", "recruit", 4, ((1, 1423), (3, 691))),
+    (2230, "千军易得一将难求5", "recruit", 5, ((1, 1600), (3, 829))),
+    (2231, "千军易得一将难求6", "recruit", 7, ((1, 1800), (5, 300))),
+    (2232, "千军易得一将难求7", "recruit", 9, ((1, 2025), (5, 360))),
+    (2233, "千军易得一将难求8", "recruit", 12, ((1, 2278), (5, 432))),
+    (2234, "千军易得一将难求9", "recruit", 15, ((1, 2562), (5, 518))),
+    (2235, "千军易得一将难求10", "recruit", 18, ((1, 2882), (5, 621))),
+    (2236, "千军易得一将难求11", "recruit", 21, ((1, 3242), (9013, 1))),
+    (2237, "千军易得一将难求12", "recruit", 25, ((1, 3647), (9013, 2))),
+    (2238, "千军易得一将难求13", "recruit", 30, ((1, 4102), (9023, 3))),
+    (2239, "千军易得一将难求14", "recruit", 40, ((1, 4614), (9023, 6))),
+    (2240, "千军易得一将难求15", "recruit", 50, ((1, 5190), (9013, 3))),
+    (2241, "千军易得一将难求16", "recruit", 60, ((1, 5838), (9013, 4))),
+    (2242, "千军易得一将难求17", "recruit", 80, ((1, 6567), (9023, 9))),
+    (2243, "千军易得一将难求18", "recruit", 100, ((1, 7387), (9023, 12))),
+    (2244, "千军易得一将难求19", "recruit", 120, ((1, 8310), (9011, 4))),
+    (2245, "千军易得一将难求20", "recruit", 150, ((1, 9348), (9009, 1))),
 )
 BLUEPRINT_BOX = 9011
 CHALLENGE_TASKS = (
@@ -201,6 +546,7 @@ TASK_DESCRIPTIONS = {
     "wins": "赢得 {0} 场战斗",
     "kills": "累计击败 {0} 辆敌方坦克",
     "round_kills": "单场击败 {0} 辆敌方坦克",
+    "mvp": "累计获得 {0} 次MVP",
     "kill_rounds": "完成 {0} 场至少击败一辆敌方坦克的战斗",
     "drops": "累计拾取 {0} 个战场空投",
     "damage": "累计对敌方造成 {0} 点伤害",
@@ -209,6 +555,15 @@ CREW_RECRUIT_PRICES = (20, 100, 900)
 CREW_RECRUIT_LIMITS = (0, 10, 2)
 CREW_FREE_DRAWS = (1, 0, 0)
 CREW_LEVEL_CAP = 80
+# 00041.bin: required level, duplicate count, medals, coins.
+CREW_NAME_GROUP = {1401: 1, 1402: 2, 1403: 2, 1404: 3, 1405: 3, 1406: 1, 2401: 4, 2402: 5, 2403: 5, 2404: 6, 2405: 6, 2406: 4, 3401: 7, 3402: 8, 3403: 8, 3404: 9, 3405: 9, 3406: 7, 3407: 10, 3408: 11, 3409: 12, 3410: 7, 3500: 13, 3501: 14, 3503: 15, 3504: 16, 3505: 17, 3506: 2, 3507: 5, 3508: 9, 3509: 6, 3510: 4, 3511: 1, 3512: 3, 3513: 8, 3514: 7, 3515: 5, 3516: 2, 3517: 9, 3521: 18, 3522: 19, 3523: 20, 3524: 21, 3525: 22, 3526: 23, 3527: 24, 3528: 25, 3529: 26, 3530: 27, 3531: 29, 3532: 28}
+CREW_ADVANCE = {
+    **dict.fromkeys((1401, 1402, 1403, 1404, 1405, 1406, 2401, 2402, 2403, 2404, 2405, 2406, 3401, 3402, 3403, 3404, 3405, 3406, 3410, 3506, 3507, 3508, 3509, 3510, 3511, 3512, 3513, 3514, 3515, 3516, 3517, 3524, 3526),
+                    ((15, 1, 50, 10000), (30, 2, 100, 20000), (45, 3, 200, 40000), (60, 3, 400, 80000))),
+    **dict.fromkeys((3407, 3408, 3409, 3500, 3501, 3503, 3504, 3505, 3521, 3522, 3523, 3525, 3527, 3528, 3529, 3530, 3531, 3532),
+                    ((15, 1, 100, 10000), (30, 2, 200, 20000), (45, 3, 400, 40000), (60, 3, 800, 80000))),
+}
+
 CREW_CAPACITY = 200
 # 00036.bin column 43 (zero based), identical for all 457 records.
 DURABILITY_MAX = 150
@@ -261,10 +616,16 @@ PRACTICE_MAP_CENTER_052 = (125.0, 125.0)
 # The chassis is rotated 180 degrees relative to the client root on spawn.
 PRACTICE_SPAWN_ROOT_OFFSET = 180
 # The supplied garage readout includes equipped bonuses, in front/side/rear order.
-PRACTICE_ARMOR_K = 5000
+PRACTICE_ARMOR_BASE = 40
+PRACTICE_PENETRATION_SCALE = 125
 PRACTICE_VIEW_DISTANCE = 75
 PRACTICE_SIGHT_LOSS_DELAY = 0.65
 PRACTICE_DAMAGE_DURATION = 5.0
+ENGINE_FIRE_BUFF = 3
+ENGINE_FIRE_EFFECT = 4
+ENGINE_FIRE_SECONDS = 6.0
+ENGINE_FIRE_PERCENT_PER_SECOND = 2
+FIRE_EXTINGUISHER_ITEM = 2080
 PRACTICE_TRACK_BREAK_DURATION = 6.0
 PRACTICE_CREW_INJURY_CHANCE = 800
 PRACTICE_RICOCHET_EFFECT = 1
@@ -282,7 +643,7 @@ CAMO_NET_ITEM = 2040
 CAMO_NET_BUFF = 10
 CAMO_NET_SECONDS = 10
 PRACTICE_TOOL_COOLDOWNS = {REFINED_FUEL_ITEM: REFINED_FUEL_COOLDOWN, REPAIR_KIT_ITEM: REPAIR_KIT_COOLDOWN,
-                           CAMO_NET_ITEM: 60}
+                           CAMO_NET_ITEM: 60, FIRE_EXTINGUISHER_ITEM: 6, 2090: 30, 3000: 60}
 PRACTICE_COUNTDOWN = 5
 PRACTICE_SUMMARY_SECONDS = 5
 PRACTICE_PLAYER_ID = "1001"
@@ -509,6 +870,7 @@ class DepotPartsState:
         self.owned_tanks = {}
         self.special_prices = {}
         self.purchased_tanks = set()
+        self.reward_tank_expires = {}
         self.carports = 0
         self.parked = {}
         summoner = None
@@ -580,6 +942,7 @@ class DepotPartsState:
         self.balances = None if summoner is None or diamonds is None else (
             required_field(summoner, 6, 0), diamonds, required_field(summoner, 24, 0)
         )
+        self.medals = next((v for i,w,v,_ in protobuf_fields(summoner or b"") if (i,w)==(26,0)), 0)
         self.base_player_name = required_field(summoner, 3, 2).decode("utf-8") if summoner else None
         self.fuel = {"amount": FUEL_RECOVERY_CAP, "next": 0, "day": "", "bought": 0}
         self.flags = {key: bool(required_field(part, 3, 0))
@@ -594,6 +957,7 @@ class DepotPartsState:
             raise ValueError("invalid parts save")
         economy = saved.pop("_economy", None)
         profile = saved.pop("_profile", {})
+        self.medals = profile.get("medals", self.medals)
         self.player_name = profile.get("name")
         self.vip_recharge = profile.get("vip_recharge", 0)
         self.vip_daily = saved.pop("_vip_daily", {})
@@ -601,13 +965,15 @@ class DepotPartsState:
         self.roulette = saved.pop("_roulette", {})
         self.fuel = saved.pop("_fuel", self.fuel)
         self.tasks = saved.pop("_tasks", {})
+        if 1001 in self.tasks.get("claimed", []) and 1 not in self.tasks["claimed"]:
+            self.tasks["claimed"].append(1)
         # Pre-fix saves granted research only. Reconstruct just the recorded claims
         # and auto-paid milestones of the last retained day, never older totals.
         owed = 0
         if not self.tasks.get("task_rank_v1"):
             claimed = set(self.tasks.get("claimed", []))
             today = self.tasks.get("today", {})
-            owed = sum(dict(row[4]).get(3, 0) for row in MAIN_TASKS + BRANCH_TASKS + ACTIVITY_TASKS
+            owed = sum(dict(row[4]).get(3, 0) for row in LEGACY_MAIN_TASKS + LEGACY_BRANCH_TASKS + ACTIVITY_TASKS
                        if row[0] in claimed)
             owed += sum(dict(items).get(3, 0) for _, _, event, threshold, items in DAILY_TASKS
                         if today.get(event, 0) >= threshold)
@@ -651,8 +1017,10 @@ class DepotPartsState:
         self.claimed_supplies = set(saved.pop("_offline_supply", []))
         if not self.claimed_supplies <= SUPPLY_TIERS.keys():
             raise ValueError("invalid offline supply save")
+        self.reward_tank_expires = saved.pop("_reward_tank_expires", {})
         for tank in saved.pop("_purchased_tanks", []):
-            if tank not in SPECIAL_PURCHASE:
+            if (tank not in SPECIAL_PURCHASE and tank not in TASK_TANK_ITEMS.values()
+                    and tank not in TASK_LIMITED_TANK_ITEMS.values()):
                 raise ValueError("invalid purchased vehicle")
             if tank not in self.owned_tanks.values():
                 self.purchased_tanks.add(tank)
@@ -701,8 +1069,47 @@ class DepotPartsState:
                 key = tank, int(part_id)
                 if key in self.flags:
                     self.flags[key] = equipped
-        if owed:
+        expired = self.expire_reward_tanks()
+        # Upgrade saves that already completed today's five wins.
+        if (self.tasks.get("day") == self.task_day() and self.tasks.get("today", {}).get("wins", 0) >= 5
+                and self.daily_boxes_due() > 0):
+            self.grant_daily_medal_box()
             self.save()
+        elif owed or expired:
+            self.save()
+
+    def expire_reward_tanks(self):
+        now = int(time.time())
+        expired = {tank for tank, expires in self.reward_tank_expires.items() if expires <= now}
+        if not expired:
+            return False
+        for tank in expired:
+            self.reward_tank_expires.pop(tank, None)
+            self.purchased_tanks.discard(tank)
+            self.owned_tanks.pop(tank, None)
+            self.evolution_levels.pop(tank, None)
+            self.slots.pop(tank, None)
+            self.durability.pop(tank, None)
+            self.paint_equipped.pop(tank, None)
+        for key in list(self.parts):
+            if key[0] in expired:
+                self.parts.pop(key)
+                self.flags.pop(key, None)
+                self.levels.pop(key, None)
+        self.parked = dict(enumerate(tank for _, tank in sorted(self.parked.items()) if tank not in expired))
+        return True
+
+    def daily_boxes_due(self):
+        if self.tasks.get("medal_box_day") != self.tasks["day"]:
+            return DAILY_MEDAL_BOXES
+        # Alpha 08 recorded the day only and granted one box, even if already opened.
+        return max(0, DAILY_MEDAL_BOXES - self.tasks.get("medal_box_count", 1))
+
+    def grant_daily_medal_box(self):
+        self.add_warehouse_item(MEDAL_BOX, self.daily_boxes_due())
+        self.warehouse_frame()
+        self.tasks = {**self.tasks, "medal_box_day": self.tasks["day"],
+                      "medal_box_count": DAILY_MEDAL_BOXES}
 
     @staticmethod
     def decode_part_frame(packet):
@@ -877,6 +1284,8 @@ class DepotPartsState:
 
     def battle_loadout(self, tank):
         """Snapshot the selected instance while the garage state lock is held."""
+        if self.reward_tank_expires.get(tank, math.inf) <= time.time():
+            raise ValueError("该限时坦克已到期")
         standard = self.owned_tanks.get(tank)
         if tank not in self.parked.values() or standard not in self.battle_catalog.get("tanks", {}):
             raise ValueError("当前车辆没有可用的出战配置")
@@ -896,7 +1305,8 @@ class DepotPartsState:
         result.update(tank_id=tank, name=self.player_name or self.base_player_name or "玩家", slots=self.open_slot_count(tank),
                       paint=paint if self.paint_is_owned(paint, int(time.time())) else 0,
                       stars=(self.technology_score(tech_rule, self.technology_changes) or 0) if tech_rule else 0,
-                      vip=required_field(self.vip_status()[4:], 1, 0), items=tuple(self.carried_records()))
+                      vip=required_field(self.vip_status()[4:], 1, 0), items=tuple(self.carried_records()),
+                      rank_level=self.military_profile()[0])
         return result
 
     def calculate_battle_loadout(self, standard, evolution, parts, crew, technology):
@@ -916,7 +1326,7 @@ class DepotPartsState:
         skill_indices = {302: 11, 303: 8, 304: 15, 305: 10, 306: 17, 307: 13, 308: 7,
                          311: 0, 312: 1, 313: 2, 314: 3, 315: 4, 316: 6, 317: 14, 318: 12, 319: 18}
         skill_catalog = practice_crew_catalog()
-        passive_skills, resistances = {}, {}
+        passive_skills, resistances, skill_members = {}, {}, {}
         commander = None
         for member in crew.values():
             level = min(member["level"], tier * 10) if tier <= 3 else member["level"]
@@ -924,6 +1334,7 @@ class DepotPartsState:
             active_skill = skill_catalog["commanders"].get(str(member["std"]))
             if active_skill is not None:
                 commander = (active_skill, max(1, min(80, member["level"])))
+                skill_members[active_skill] = member["std"]
             for prop, kind, value in catalog["crew"].get(f"{group}/{level}", ()):
                 if prop in member_indices:
                     bonuses[member_indices[prop]][kind] += value
@@ -937,7 +1348,10 @@ class DepotPartsState:
                         effect, reduction = durations[min(len(durations), skill_level) - 1]
                         resistances[effect] = min(10000, resistances.get(effect, 0) + reduction)
                 elif prop == 310 and str(skill_id) in skill_catalog["passive"]:
-                    passive_skills[skill_id] = max(passive_skills.get(skill_id, 0), min(80, skill_level))
+                    effective_level = min(80, skill_level)
+                    if effective_level > passive_skills.get(skill_id, 0):
+                        passive_skills[skill_id] = effective_level
+                        skill_members[skill_id] = member["std"]
                 elif prop == 309:
                     resistances["rotation_spread"] = resistances.get("rotation_spread", 0) + abs(value)
         part_indices = {701: 0, 702: 7, 703: 11, 704: 15, 707: 8, 708: 10, 709: 6, 710: 16,
@@ -1001,6 +1415,8 @@ class DepotPartsState:
             "evolution": evolution, "parts": parts, "prop": properties, "crew": encode_crew_members(crew),
             "aim_seconds": aim_seconds, "crew_roles": frozenset(self.crew_info(m)[0] for m in crew.values()),
             "commander": commander, "crew_passives": passive_skills, "crew_resistances": resistances,
+            "crew_skill_members": skill_members,
+            "penetration": max(0, final[9]),
             "flame": flame,
             "magazine": magazine,
             "artillery": artillery / 100,
@@ -1008,9 +1424,16 @@ class DepotPartsState:
 
     def bot_battle_loadout(self, tier, name, hulls):
         catalog = self.battle_catalog
+        # Only spawn playable low-tier models, never tutorial or NPC aliases.
+        low_tiers = {1: {1, 39, 77, 65, 712}, 2: {2, 11, 40, 49, 78, 87, 103, 118}}
         candidates = []
         for standard, (shape, level, _, tank_type, cap, _, _) in catalog["tanks"].items():
             rule = self.catalog.get(standard, {}).get("parts")
+            # TankList 500-530 includes mutation-only forms and a duplicate model.
+            if 500 <= int(standard) <= 530 or shape in (1010002, 1020004, 1032003):
+                continue
+            if tier in low_tiers and int(standard) not in low_tiers[tier]:
+                continue
             if level != tier or str(shape) not in hulls:
                 continue
             parts = ()
@@ -1034,7 +1457,9 @@ class DepotPartsState:
             crew[key] = dict(std=int(key), exp=0, level=80, selected=1, slots=len(skills), skills=skills, advanced=0)
         result = self.calculate_battle_loadout(standard, random.choice(ranks or (0,)), parts, crew,
                                                 dict.fromkeys(range(tank_type * 6, tank_type * 6 + 6), cap))
-        result.update(name=name, stars=10, slots=len(parts), paint=0, vip=0)
+        player_rank = self.military_profile()[0]
+        rank_level = random.randint(max(1, player_rank - 2), min(len(RANK_XP), player_rank + 2))
+        result.update(name=name, stars=10, slots=len(parts), paint=0, vip=0, rank_level=rank_level)
         return result
 
     def part_record(self, key):
@@ -1198,6 +1623,7 @@ class DepotPartsState:
         send(frame(21, 103, pb_uint(1,level) + pb_uint(2,target) + pb_bytes(3,title)))
         send(frame(21, 104, pb_uint(1,xp)))
         send(self.vip_status())
+        self.fuel_status(self.fuel_now(), send)
 
     def battle_stats(self):
         life = self.tasks.get("lifetime", {})
@@ -1227,6 +1653,8 @@ class DepotPartsState:
                 body = encode_crew_members(self.crew["members"]) + pb_uint(2, self.crew["capacity"])
                 send(frame(40, 0, body))
             elif kind == (35, 0):
+                if self.expire_reward_tanks():
+                    self.save()
                 send(self.tank_list_frame(packet))
             elif kind == (35, 12) and self.paint_catalog:
                 send(self.paint_inventory_frame())
@@ -1258,7 +1686,8 @@ class DepotPartsState:
                 )
                 level, xp, target, title = self.military_profile()
                 updated = b"".join(raw for key, _, _, raw in protobuf_fields(updated)
-                                   if key not in (4,5,20,21))
+                                   if key not in (4,5,20,21,26))
+                updated += pb_uint(26, self.medals)
                 updated += pb_uint(4,level) + pb_uint(5,xp) + pb_uint(20,target) + pb_bytes(21,title)
                 stats = self.battle_stats()
                 if stats[10]:
@@ -1298,8 +1727,9 @@ class DepotPartsState:
     def fuel_status(self, fuel, send):
         remaining = max(0, fuel["next"] - int(time.time()))
         send(frame(49, 1, pb_uint(1, FUEL_RECOVERY_SECONDS) + pb_uint(2, remaining)))
-        values = (2, FUEL_PRICE, FUEL_PURCHASE_AMOUNT, FUEL_PURCHASE_LIMIT,
-                  FUEL_PURCHASE_LIMIT - fuel["bought"], FUEL_PURCHASE_LIMIT, FUEL_PURCHASE_LIMIT)
+        limit = FUEL_PURCHASE_LIMIT + self.vip_level()
+        values = (2, FUEL_PRICE, FUEL_PURCHASE_AMOUNT, limit,
+                  max(0, limit - fuel["bought"]), limit, limit)
         send(frame(49, 0, b"".join(pb_uint(i, value) for i, value in enumerate(values, 1))))
 
     def save_fuel(self, fuel, balances):
@@ -1314,7 +1744,7 @@ class DepotPartsState:
     def purchase_fuel(self, send):
         with self.lock:
             fuel = self.fuel_now()
-            if fuel["bought"] >= FUEL_PURCHASE_LIMIT:
+            if fuel["bought"] >= FUEL_PURCHASE_LIMIT + self.vip_level():
                 self.fuel_status(fuel, send)
                 raise ValueError("今日购买次数已用尽")
             if self.balances is None or self.balances[1] < FUEL_PRICE:
@@ -1402,6 +1832,11 @@ class DepotPartsState:
             return self.roulette
         return {"day": day, "shots": [0, 0, 0], "refreshes": [0, 0, 0]}
 
+    def open_roulette_module(self, send):
+        if self.warehouse is not None:
+            send(frame(65, 1, pb_uint(1, 50) + pb_uint(2, 0) + pb_uint(3, 0)))
+            self.roulette_status(self.roulette_day(), send)
+
     def roulette_status(self, state, send):
         send(frame(66, 1, b"".join(pb_bytes(i, pb_uint(1, 0) + pb_uint(2, 0))
                                    for i in range(1, 10))))
@@ -1478,8 +1913,10 @@ class DepotPartsState:
                 state["shots"][tier] += count
                 board = self.roulette_board(tier, state)
                 positions = random.choices(range(len(board)), k=count)
+                prizes = {}
                 for position in positions:
                     item, amount = board[position]
+                    prizes[item] = prizes.get(item, 0) + amount
                     key = str(item)
                     items[key] = items.get(key, 0) + amount
             previous = self.roulette, self.balances, self.shop_items, self.warehouse_consumed
@@ -1500,6 +1937,7 @@ class DepotPartsState:
             send_item_pack_changes(before, after, send)
             if positions:
                 self.refresh_roulette_ammo(after, send)
+                return prizes
 
     def mailbox_page(self, cursor=None):
         ids = list(reversed(self.mailbox))
@@ -1743,10 +2181,11 @@ class DepotPartsState:
                 self.balances = (self.balances[0] - price, *self.balances[1:])
                 self.durability[tank] = DURABILITY_MAX
 
-    @staticmethod
-    def purchased_record(tank):
+    def purchased_record(self, tank):
+        expires = self.reward_tank_expires.get(tank)
+        remaining = max(1, expires - int(time.time())) if expires else 0
         return pb_bytes(1, pb_bytes(1,tank) + pb_uint(2,int(tank)) + pb_uint(3,DURABILITY_MAX)
-                        + b"".join(pb_uint(i,0) for i in (4,5,6,7,8,9,11)))
+                        + pb_uint(5, remaining) + b"".join(pb_uint(i,0) for i in (4,6,7,8,9,11)))
 
     def buy_special_tank(self, body, send):
         tank = str(required_field(body,1,0))
@@ -1949,7 +2388,7 @@ class DepotPartsState:
             day = self.task_day()
             current = self.tasks.get("day") == day
             today = self.tasks.get("today", {}) if current else {}
-            lifetime = self.tasks.get("lifetime", {})
+            lifetime = {**self.tasks.get("lifetime", {}), "mvp": self.tasks.get("battle_extras", {}).get("mvp", 0)}
             claimed = self.tasks.get("claimed", [])
             challenges_claimed = self.tasks.get("challenges_claimed", []) if current else []
             groups = []
@@ -1963,6 +2402,15 @@ class DepotPartsState:
                         done = challenges_claimed if kind == 7 else claimed
                         status = 5 if kind == 6 or task_id in done else 4
                     description = TASK_DESCRIPTIONS[event].format(threshold)
+                    if kind in (11, 12):
+                        description = {
+                            "battles": "参与{0}次战斗",
+                            "wins": "胜出{0}场战斗" if kind == 11 else "取得{0}次胜利",
+                            "kills": "累计击杀{0}人",
+                            "round_kills": "单场击杀{0}人",
+                            "recruit": "招募乘员{0}次",
+                            "mvp": "累计获得{0}次MVP",
+                        }[event].format(threshold)
                     if kind == 6:
                         description += "，完成后自动发奖"
                     elif kind == 7:
@@ -1979,7 +2427,7 @@ class DepotPartsState:
 
     def save_task_events(self, events, *, battle=None):
         # Call under the same lock as the operation producing the events.
-        previous = self.tasks, self.balances, self.research_exp
+        previous = self.tasks, self.balances, self.research_exp, self.shop_items
         previous_durability = self.durability
         previous_vip = self.vip_recharge
         granted = {}
@@ -2016,6 +2464,8 @@ class DepotPartsState:
         try:
             if battle is not None:
                 self.vip_recharge = min(2147483647, previous_vip + 25 * promotions)
+            if MEDAL_BOX in granted:
+                self.grant_daily_medal_box()
             self.apply_task_rewards(granted)
             if battle and battle.get("tank"):
                 self.apply_wear(battle["tank"], battle["deaths"])
@@ -2023,7 +2473,7 @@ class DepotPartsState:
         except (ValueError, OSError, KeyError):
             self.vip_recharge = previous_vip
             self.durability = previous_durability
-            self.tasks, self.balances, self.research_exp = previous
+            self.tasks, self.balances, self.research_exp, self.shop_items = previous
             raise
         return granted
 
@@ -2045,6 +2495,8 @@ class DepotPartsState:
             raise ValueError("任务奖励超出余额上限")
 
     def send_task_reward(self, rewards, send):
+        if MEDAL_BOX in rewards:
+            send(self.warehouse_frame())
         if rewards.get(3):
             send(frame(21, 107, pb_uint(1, self.research_exp)))
             self.send_military_profile(send)
@@ -2059,7 +2511,7 @@ class DepotPartsState:
             task = next((row for row in TASK_GROUPS.get(kind, ()) if row[0] == task_id), None)
             current = self.tasks.get("day") == self.task_day()
             claim_key = "challenges_claimed" if kind == 7 else "claimed"
-            progress = self.tasks.get("lifetime", {})
+            progress = {**self.tasks.get("lifetime", {}), "mvp": self.tasks.get("battle_extras", {}).get("mvp", 0)}
             claimed = self.tasks.get(claim_key, [])
             if kind == 7:
                 progress = self.tasks.get("today", {}) if current else {}
@@ -2134,7 +2586,7 @@ class DepotPartsState:
                 self.crew_recruit_status(send)
                 return
             before = deepcopy(self.crew)
-            previous = self.balances
+            previous, previous_medals = self.balances, self.medals
             try:
                 if command == 2:
                     packets = self.recruit_crew(data)
@@ -2151,11 +2603,13 @@ class DepotPartsState:
                         packets = self.select_crew(member_id, member, bool(required_field(data, 2, 0)))
                     elif command == 1:
                         packets = self.level_crew(member_id, member, data)
+                    elif command == 8:
+                        packets = self.advance_crew(member_id, member, data)
                     else:
                         packets = self.wash_crew(command, member_id, member, data)
                 rewards = self.save_task_events({"recruit": 1} if command == 2 else {})
             except (ValueError, OSError, KeyError):
-                self.crew, self.balances = before, previous
+                self.crew, self.balances, self.medals = before, previous, previous_medals
                 raise
             self.send_balance_changes(previous, send)
             self.send_task_reward(rewards, send)
@@ -2184,6 +2638,49 @@ class DepotPartsState:
         updated[currency] -= cost
         self.balances = tuple(updated)
 
+    def advance_crew(self, member_id, member, data):
+        stage = member["advanced"]
+        rules = CREW_ADVANCE.get(member["std"])
+        if not rules:
+            raise ValueError("该成员不能进阶")
+        if not 0 <= stage < len(rules):
+            raise ValueError("该成员已满阶")
+        required, count, medals, coins = rules[stage]
+        if member["level"] < required:
+            raise ValueError(f"成员达到{required}级后才能进阶")
+        donors = [v.decode("utf-8") for i,w,v,_ in protobuf_fields(data) if (i,w)==(2,2)]
+        roster = self.crew["members"]
+        if len(donors) != count or len(set(donors)) != count or member_id in donors:
+            raise ValueError(f"请选择{count}名同名成员")
+        for key in donors:
+            if key not in roster or CREW_NAME_GROUP.get(roster[key]["std"]) != CREW_NAME_GROUP[member["std"]]:
+                raise ValueError("同名成员不足或已被消耗，请重新选择")
+            if roster[key]["selected"]:
+                raise ValueError("上阵成员不能作为进阶材料")
+        if self.medals < medals:
+            raise ValueError(f"进阶勋章不足，需要{medals}枚")
+        pool = self.crew_info(member)[4][stage]
+        used = {skill[3] for skill in member["skills"]}
+        level = member["level"]
+        choices = []
+        for sid in self.crew_catalog["wash_pools"].get(str(pool), ()):
+            group = self.crew_catalog["skills"].get(str(sid), {}).get(str(level))
+            if group and group not in used:
+                choices.append([stage, sid, level, group])
+        if not choices:
+            raise ValueError("该成员没有可用的进阶技能")
+        self.charge_crew(0, coins)
+        self.medals -= medals
+        for key in donors:
+            del roster[key]
+            self.crew["wash"].pop(key, None)
+        self.crew["wash"].pop(member_id, None)
+        member["skills"].append(random.choice(choices))
+        member.update(advanced=stage + 1, slots=len(member["skills"]))
+        return [frame(21, 119, pb_uint(1, self.medals)),
+                frame(40, 2, b"".join(pb_bytes(1, key) for key in donors)),
+                frame(40, 13, encode_crew_members({member_id: member}))]
+
     def level_crew(self, member_id, member, data):
         need, _, cost = self.crew_property(member)
         if not need:
@@ -2202,11 +2699,18 @@ class DepotPartsState:
             experience -= need
             need = self.crew_property(member)[0]
         member["exp"] = experience if need else 0
+        for skill in member["skills"]:
+            if str(member["level"]) in self.crew_catalog["skills"].get(str(skill[1]), {}):
+                skill[2] = member["level"]
         for donor in donors:
             del members[donor]
             self.crew["wash"].pop(donor, None)
         result = pb_bytes(1, member_id) + pb_uint(2, member["exp"]) + pb_uint(3, member["level"])
-        return [frame(40, 4, result), frame(40, 2, b"".join(pb_bytes(1, donor) for donor in donors))]
+        updates = [frame(40, 4, result), frame(40, 2, b"".join(pb_bytes(1, donor) for donor in donors))]
+        if member["skills"]:
+            updates.extend(frame(40, 5, pb_bytes(1, member_id) + pb_bytes(2, encode_crew_skill(skill))
+                                 + pb_uint(3, 0)) for skill in member["skills"])
+        return updates
 
     def recruit_crew(self, data):
         kind = required_field(data, 1, 0)
@@ -2360,26 +2864,46 @@ class DepotPartsState:
             if updated[currency - 1] < price:
                 raise ValueError("游戏货币不足")
             updated[currency - 1] -= price
-            before_warehouse = self.warehouse_frame() if reward != 5 else None
-            previous = self.balances, self.shop_bought, self.shop_items
+            crew_packet = None
+            next_crew = self.crew
+            if reward in SHOP_CREW:
+                std, name = SHOP_CREW[reward]
+                members = self.crew["members"]
+                if len(members) >= self.crew["capacity"]:
+                    raise ValueError("成员栏位不足")
+                if str(std) not in self.crew_catalog["members"]:
+                    raise ValueError("成员资料缺失")
+                serial = self.crew["next"]
+                while "localcrew" + str(serial) in members:
+                    serial += 1
+                added = {"localcrew" + str(serial): {"std": std, "exp": 0, "level": 1,
+                         "selected": False, "slots": 0, "skills": [], "advanced": 0}}
+                next_crew = {**self.crew, "members": {**members, **added}, "next": serial + 1}
+                crew_packet = frame(40, 1, encode_crew_members(added))
+            inventory = reward != 5 and crew_packet is None
+            before_warehouse = self.warehouse_frame() if inventory else None
+            previous = self.balances, self.shop_bought, self.shop_items, self.crew
             self.shop_bought = {**self.shop_bought, key: bought + 1}
+            self.crew = next_crew
             if reward == 5:
                 updated[2] += amount
-            else:
+            elif inventory:
                 key = str(reward)
                 self.shop_items = {**self.shop_items, key: self.shop_items.get(key, 0) + amount}
             self.balances = tuple(updated)
             try:
                 if max(updated) > 2147483647:
                     raise ValueError("余额已达上限")
-                warehouse = self.warehouse_frame() if reward != 5 else None
+                warehouse = self.warehouse_frame() if inventory else None
                 self.save()
-            except (OSError, ValueError):
-                self.balances, self.shop_bought, self.shop_items = previous
+            except Exception:
+                self.balances, self.shop_bought, self.shop_items, self.crew = previous
                 raise
             self.send_balance_changes(previous[0], send)
             if warehouse is not None:
                 send_item_pack_changes(before_warehouse, warehouse, send)
+            if crew_packet is not None:
+                send(crew_packet)
             send(self.gift_shop_frame())
             send(gift_reward_frame({reward: amount}))
 
@@ -2455,36 +2979,97 @@ class DepotPartsState:
             prices = self.warehouse_catalog.get(str(item))
             coins = 0
             rewards = {}
+            added_crew = {}
+            next_crew = self.crew
+            added_tank = None
+            expiry = None
             if sell:
                 if prices is None or prices[0] <= 0 or self.balances is None:
                     raise ValueError("该道具暂不可出售")
                 coins = count * prices[0]
-                if self.balances[0] + coins > 2147483647:
-                    raise ValueError("金币余额已达上限")
             elif item == BLUEPRINT_BOX:
-                if self.balances is None or self.balances[2] + count * 50 > 2147483647:
-                    raise ValueError("合金余额已达上限")
                 rewards[5] = 50 * count
                 for _ in range(count):
                     design = random.choice(BLUEPRINT_BOX_PRINTS)
                     rewards[design] = rewards.get(design, 0) + 1
+            elif item in TASK_CREW_ITEMS:
+                std = TASK_CREW_ITEMS[item]
+                if self.crew is None or str(std) not in self.crew_catalog["members"]:
+                    raise ValueError("成员资料缺失")
+                members = self.crew["members"]
+                if len(members) + count > self.crew["capacity"]:
+                    raise ValueError("成员栏位不足")
+                serial = self.crew["next"]
+                for _ in range(count):
+                    while "localcrew" + str(serial) in members:
+                        serial += 1
+                    added_crew["localcrew" + str(serial)] = {
+                        "std": std, "exp": 0, "level": 1, "selected": False,
+                        "slots": 0, "skills": [], "advanced": 0,
+                    }
+                    serial += 1
+                next_crew = {**self.crew, "members": {**members, **added_crew}, "next": serial}
+            elif item in TASK_TANK_ITEMS or item in TASK_LIMITED_TANK_ITEMS:
+                added_tank = TASK_TANK_ITEMS.get(item, TASK_LIMITED_TANK_ITEMS.get(item))
+                if count != 1:
+                    raise ValueError("每次只能兑换一辆坦克")
+                if added_tank in self.owned_tanks.values():
+                    raise ValueError("已拥有该坦克")
+                if added_tank not in self.battle_catalog.get("tanks", {}):
+                    raise ValueError("该坦克资料缺失")
+                if item in TASK_LIMITED_TANK_ITEMS:
+                    expiry = int(time.time()) + 3 * 86400
+            elif item in TASK_BOX_CHOICES or item in (9010, 9023, 9045):
+                for _ in range(count):
+                    if item == 9009:
+                        available_tanks = [token for token in TASK_BOX_CHOICES[item]
+                                           if TASK_LIMITED_TANK_ITEMS[token] not in self.owned_tanks.values()]
+                        if not available_tanks:
+                            raise ValueError("已拥有全部可获得的限时坦克")
+                        draw = {random.choice(available_tanks): 1}
+                    elif item == 9010:
+                        draw = {6007: 1, random.choice((6018, 6003, 6016, 6013, 6014, 6015, 6017, 6019, 6020)): 1}
+                        if random.randrange(10) == 0:
+                            draw[9043] = 1
+                    elif item == 9023:
+                        draw = {REFINED_FUEL_ITEM: 1, 1102: 1, 1101: 1}
+                        bonus = random.choice((2040, 2050, 1050, 6007, 2))
+                        draw[bonus] = 10 if bonus == 2 else 1
+                    elif item == 9045:
+                        draw = {1: 8888}
+                        bonus = random.choice((9009, 9043, 2, 5))
+                        draw[bonus] = {2: 20, 5: 88}.get(bonus, 1)
+                    else:
+                        draw = {random.choice(TASK_BOX_CHOICES[item]): 1}
+                    for reward, amount in draw.items():
+                        rewards[reward] = rewards.get(reward, 0) + amount
             else:
                 recipe = WAREHOUSE_BOX_REWARDS.get(item)
                 if recipe is None:
                     raise ValueError("该道具暂不能在仓库使用")
                 rewards = {reward: amount * count for reward, amount in recipe.items()}
             previous = (self.balances, self.shop_items, self.warehouse_consumed,
-                        self.carried_slots, self.carried_spent)
-            if sell:
-                self.balances = (self.balances[0] + coins, *self.balances[1:])
-            elif item == BLUEPRINT_BOX:
-                self.balances = (*self.balances[:2], self.balances[2] + rewards[5])
+                        self.carried_slots, self.carried_spent, self.medals, self.crew,
+                        self.purchased_tanks, self.owned_tanks, self.evolution_levels, self.reward_tank_expires)
+            balances = tuple(balance + rewards.get(currency, 0) + (coins if currency == 1 else 0)
+                             for balance, currency in zip(self.balances, (1, 2, 5)))
+            if max(*balances, self.medals + rewards.get(7, 0)) > 2147483647:
+                raise ValueError("奖励超出余额上限")
+            self.balances = balances
+            self.medals += rewards.get(7, 0)
+            self.crew = next_crew
             self.shop_items = dict(self.shop_items)
             for reward, amount in rewards.items():
-                if item == BLUEPRINT_BOX and reward == 5:
+                if reward in (1, 2, 5, 7):
                     continue
                 key = str(reward)
                 self.shop_items[key] = self.shop_items.get(key, 0) + amount
+            if added_tank:
+                self.purchased_tanks = self.purchased_tanks | {added_tank}
+                self.owned_tanks = {**self.owned_tanks, added_tank: added_tank}
+                self.evolution_levels = {**self.evolution_levels, added_tank: 0}
+                if expiry is not None:
+                    self.reward_tank_expires = {**self.reward_tank_expires, added_tank: expiry}
             instance = item_id.decode("utf-8")
             if pack == 0:
                 self.warehouse_consumed = {
@@ -2494,18 +3079,26 @@ class DepotPartsState:
                 self.set_carried_slot(position, item, available - count)
             try:
                 warehouse = self.warehouse_frame()
+                if added_tank:
+                    tank_update = self.tank_list_frame(frame(35, 0, self.purchased_record(added_tank)), include_saved=False)
                 self.save()
-            except (OSError, ValueError):
+            except (OSError, ValueError, KeyError):
                 (self.balances, self.shop_items, self.warehouse_consumed,
-                 self.carried_slots, self.carried_spent) = previous
+                 self.carried_slots, self.carried_spent, self.medals, self.crew,
+                 self.purchased_tanks, self.owned_tanks, self.evolution_levels, self.reward_tank_expires) = previous
                 raise
+            if rewards.get(7):
+                send(frame(21, 119, pb_uint(1, self.medals)))
             send_item_pack_changes(before_warehouse, warehouse, send)
             if carried_before is not None:
                 send_item_pack_changes(carried_before, self.carried_pack_frame(), send)
-            if sell or item == BLUEPRINT_BOX:
-                self.send_balance_changes(previous[0], send)
+            self.send_balance_changes(previous[0], send)
+            if added_crew:
+                send(frame(40, 1, encode_crew_members(added_crew)))
+            if added_tank:
+                send(frame(35, 1, tank_update[4:]))
             if not sell:
-                send(gift_reward_frame(rewards))
+                send(gift_reward_frame(rewards or {item: count}))
                 if item in WAREHOUSE_FIXED_REWARDS_ONLY:
                     send(pkt_common_message(msg="本地已发放固定奖励"))
             return item
@@ -2564,6 +3157,7 @@ class DepotPartsState:
                     try:
                         self.send_balance_changes(previous, lambda packet: client.send(packet, "offline supply"))
                         client.send(self.vip_status(), "VIP progress")
+                        self.fuel_status(self.fuel_now(), lambda packet: client.send(packet, "VIP fuel cap"))
                     except OSError:
                         self.supply_clients.discard(client)
             return {"outcome": outcome, "tier": tier, "balances": self.balances,
@@ -2600,6 +3194,8 @@ class DepotPartsState:
 
             tank = required_field(request[4:], 1, 2).decode("utf-8")
             position = required_field(request[4:], 2, 0)
+            if self.reward_tank_expires.get(tank, math.inf) <= time.time():
+                raise ValueError("该限时坦克已到期")
             if tank not in self.owned_tanks:
                 raise ValueError("请先取得这辆坦克")
             if position >= self.carports or position > len(self.parked):
@@ -2701,6 +3297,8 @@ class DepotPartsState:
             for (tank, part_id), level in self.levels.items():
                 levels.setdefault(tank, {})[str(part_id)] = level
             content["_part_levels"] = levels
+        if self.reward_tank_expires:
+            content["_reward_tank_expires"] = self.reward_tank_expires
         if self.purchased_tanks:
             content["_purchased_tanks"] = sorted(self.purchased_tanks, key=int)
         if self.carport_prices:
@@ -2727,8 +3325,8 @@ class DepotPartsState:
             content["_evolution"] = {"research_exp": self.research_exp, "levels": {
                 tank: level for tank, level in self.evolution_levels.items() if level
             }}
-        if self.player_name or self.vip_recharge:
-            content["_profile"] = {"name": self.player_name, "vip_recharge": self.vip_recharge}
+        if self.player_name or self.vip_recharge or self.medals:
+            content["_profile"] = {"medals": self.medals, "name": self.player_name, "vip_recharge": self.vip_recharge}
         if self.mailbox:
             content["_mailbox"] = self.mailbox
         if self.vip_daily:
@@ -3219,6 +3817,7 @@ class Conn:
         self.depot_done = False       # 一条连接只推一次
         self.depot_ready = False
         self.roulette_tier = None
+        self.roulette_prizes = None
         self.parts_state = parts_state
         self.match_start = match_start  # (host, port, delay_s)：收到 25/1 后 delay 秒发 25/102
         self.match_start_done = False   # 一条连接只发一次
@@ -3272,6 +3871,7 @@ class Conn:
         self.practice_last_death = {}
         self.practice_killer_index = None
         self.practice_engagements = {}
+        self.close_duels = {}
         self.team_contacts = {}
         self.patrol_loops = {}
         self.practice_view_hidden = {}
@@ -3282,6 +3882,7 @@ class Conn:
         self.practice_geometry = None
         self.practice_projectiles = []
         self.practice_burns = []
+        self.practice_engine_fires = []
         self.practice_mines = []
         self.practice_mine_serial = 200
         self.practice_player_effects = {}
@@ -3300,6 +3901,7 @@ class Conn:
         self.practice_repair_started = None
         self.practice_repair_ticks = 0
         self.practice_tool_ready_at = {}
+        self.last_tool_use = float("-inf")
         self.practice_deaths = 0
         self.practice_shots = self.practice_hits = 0
         self.practice_settled = False
@@ -3401,13 +4003,11 @@ class Conn:
                     except OSError as exc:
                         self.rec.write(event="vip_mail_error", message=str(exc))
                     self.send(self.parts_state.mailbox_page(), "mailbox snapshot")
-                    if self.parts_state.warehouse is not None:
-                        self.send(frame(65, 1, pb_uint(1, 50) + pb_uint(2, 0) + pb_uint(3, 0)),
-                                  "roulette open")
-                        self.parts_state.roulette_status(
-                            self.parts_state.roulette_day(), lambda packet: self.send(packet, "roulette status"))
+                    self.parts_state.open_roulette_module(lambda packet: self.send(packet, "roulette init"))
             if self.parts_state is not None:
                 self.send(self.parts_state.settings_frame(), "Garage settings")
+            if self.parts_state is not None:
+                self.send(self.parts_state.task_list_frame(), "Garage task snapshot")
             self.depot_ready = True
             if self.parts_state is not None:
                 threading.Thread(target=self.watch_vip_mail, daemon=True).start()
@@ -3761,6 +4361,10 @@ class Conn:
                     if self.parts_state.carried_slots or self.parts_state.carried_spent:
                         self.send(self.parts_state.carried_pack_frame(), "Carried ammo after battle")
                     if self.match_return_pending:
+                        self.roulette_tier = None
+                        self.roulette_prizes = None
+                        self.parts_state.open_roulette_module(lambda packet: self.send(packet, "roulette return"))
+                        self.send(self.parts_state.task_list_frame(), "Tasks after battle")
                         # The client clears its matching flag when it handles the room's match-leave message.
                         self.send(pkt_match_cancel_ok(), "Clear garage matching state after battle")
                         self.match_return_pending = False
@@ -3812,7 +4416,7 @@ class Conn:
             except (OSError, ValueError) as exc:
                 self.send(pkt_common_message(msg=str(exc)), "fuel purchase rejected")
         elif (self.port == self.base + 1 and ptype == 60 and cmd in (1, 3)
-              and self.parts_state is not None and self.depot_ready):
+              and self.parts_state is not None and (self.depot_ready or (cmd == 1 and self.depot_done))):
             if cmd == 1:
                 self.send(self.parts_state.task_list_frame(), "Task list initialized")
             else:
@@ -3852,8 +4456,14 @@ class Conn:
                         raise ValueError("打靶场无效")
                     self.roulette_tier = tier
                 if self.roulette_tier is not None:
-                    self.parts_state.roulette_request(
+                    prizes = self.parts_state.roulette_request(
                         self.roulette_tier, cmd, lambda packet: self.send(packet, "roulette"))
+                    # Only single shots send a completion message. Never grant twice.
+                    if cmd == 3 and self.roulette_prizes:
+                        self.send(gift_reward_frame(self.roulette_prizes), "roulette single result")
+                    self.roulette_prizes = prizes if cmd == 2 else None
+                    if cmd == 4:
+                        self.send(gift_reward_frame(prizes), "roulette ten results")
             except (OSError, ValueError) as exc:
                 self.send(pkt_common_message(msg=str(exc)), "roulette rejected")
         elif (self.port == self.base + 1 and ptype == 45 and cmd in (1, 2, 3, 4, 5)
@@ -3862,7 +4472,7 @@ class Conn:
                 self.parts_state.mailbox_request(cmd, whole[4:], lambda packet: self.send(packet, "mailbox"))
             except (OSError, ValueError) as exc:
                 self.send(pkt_common_message(msg=str(exc)), "mailbox rejected")
-        elif (self.port == self.base + 1 and ptype == 40 and cmd in (0, 1, 2, 3, 4, 9, 10)
+        elif (self.port == self.base + 1 and ptype == 40 and cmd in (0, 1, 2, 3, 4, 8, 9, 10)
               and self.parts_state is not None and self.depot_done):
             try:
                 self.parts_state.crew_request(cmd, whole[4:], lambda packet: self.send(packet, "crew"))
@@ -4124,7 +4734,7 @@ class Conn:
                 hero = None if loadout is None else arena_load_hero(
                     name=loadout["name"], load_ready=hero_ready, progress=hero_progress,
                     tank_shape_id=loadout["shape"], std_tank_id=loadout["standard"],
-                    level=loadout["tier"], evolution_level=loadout["evolution"],
+                    level=loadout["rank_level"], evolution_level=loadout["evolution"],
                 )
                 heroes = [hero] if hero else None
                 if heroes:
@@ -4132,7 +4742,7 @@ class Conn:
                         data = bot.loadout
                         heroes.append(arena_load_hero(index=bot.index, hid=bot.player_id, name=data["name"],
                                                       camp=bot.camp, tank_shape_id=data["shape"],
-                                                      std_tank_id=data["standard"], level=data["tier"],
+                                                      std_tank_id=data["standard"], level=data["rank_level"],
                                                       evolution_level=data["evolution"]))
                 sky = random.choice(PRACTICE_SKIES) if loadout and mapid == 52 else 0
                 self.rec.write(event="practice_weather", mapid=mapid, sky=sky)
@@ -4183,6 +4793,11 @@ class Conn:
         elif self.port == self.base + 2 and (ptype, cmd) == (52, 71) and self.practice_spawn:
             self.request_practice_commander_skill(whole[4:])
 
+    def practice_player_can_fire(self, now):
+        return bool(self.practice_player_hp and
+                    all(self.practice_player_damage.get(effect, 0) <= now for effect in (2, 8)) and
+                    self.practice_player_effects.get(1020, 0) <= now)
+
     def handle_arena_shot(self, body):
         if self.arena_loadout is None:
             return
@@ -4196,14 +4811,15 @@ class Conn:
                 bot = self.practice_bots.get(target)
                 if bot and bot.camp != 1:
                     # Tank impacts arrive as 52/10 + 52/11, with no separate launch packet.
-                    self.practice_pending_artillery_hit = (target, tick, standard, position)
+                    self.practice_pending_artillery_hit = ((target, tick, standard, position)
+                        if self.practice_player_can_fire(time.monotonic()) else None)
                 else:
                     self.practice_pending_artillery_hit = None
                     self.handle_player_artillery_impact(target, tick, standard, position)
                 return
             self.practice_pending_hit = None
             self.practice_pending_flame_hit = None
-            if not self.practice_player_hp or 2 in self.practice_player_damage or 1020 in self.practice_player_effects:
+            if not self.practice_player_can_fire(time.monotonic()):
                 return
             is_flame = not standard and self.arena_loadout["flame"] is not None
             if not standard and (is_flame or fire_type == FLAMETHROWER_FIRE_TYPE):
@@ -4285,9 +4901,7 @@ class Conn:
                     del self.practice_artillery_pending[key]
             else:
                 # A confirmed tank impact belongs to a shell already in flight.
-                accepted = confirmed or bool(launched and self.practice_player_hp
-                                             and 2 not in self.practice_player_damage
-                                             and 1020 not in self.practice_player_effects)
+                accepted = confirmed or bool(launched and self.practice_player_can_fire(now))
                 if accepted and ammo:
                     spent = self.spend_arena_carried_item(ammo) if now - self.last_special_shot >= 2 else None
                     accepted = spent is not None
@@ -4326,7 +4940,13 @@ class Conn:
         with self.practice_hit_lock:
             now = time.monotonic()
             if (not self.arena_active.is_set() or not self.practice_player_hp
-                    or now < self.practice_tool_ready_at.get(standard, 0) or now - self.last_special_shot < 2):
+                    or now < self.practice_tool_ready_at.get(standard, 0)
+                    or now - self.last_tool_use < 2
+                    or (standard != REPAIR_KIT_ITEM and self.practice_player_can_fire(now)
+                        and now - self.last_special_shot < 2)):
+                return
+            if standard == FIRE_EXTINGUISHER_ITEM and not any(
+                    index == 0 for _, index, _, _ in self.practice_engine_fires):
                 return
             try:
                 spent = self.spend_arena_carried_item(standard)
@@ -4337,7 +4957,21 @@ class Conn:
             if spent is None:
                 return
             self.practice_tool_ready_at[standard] = now + cooldown
-            self.last_special_shot = now
+            self.last_tool_use = now
+            if standard != REPAIR_KIT_ITEM:
+                self.last_special_shot = now
+            if standard == 3000:
+                self.send_arena_carried_count(*spent, note="Mine consumed")
+                self.place_practice_mine(0, self.practice_player_position, now)
+                return
+            if standard == FIRE_EXTINGUISHER_ITEM:
+                self.send_arena_carried_count(*spent, note="Fire extinguisher consumed")
+                self.extinguish_practice_engine_fire(0)
+                return
+            if standard == 2090:
+                self.send_arena_carried_count(*spent, note="Cleanse kit consumed")
+                self.cleanse_practice_unit(0, now)
+                return
             if standard == CAMO_NET_ITEM:
                 self.practice_player_effects[standard] = now + CAMO_NET_SECONDS
                 self.send_arena_carried_count(*spent, note="Camouflage net consumed")
@@ -4381,7 +5015,7 @@ class Conn:
 
     def spend_flame_energy(self, tick, now):
         flame = self.arena_loadout["flame"]
-        if not flame or 2 in self.practice_player_damage:
+        if not flame or not self.practice_player_can_fire(now):
             return False
         if self.flame_last_tick is not None:
             elapsed_ms = (tick - self.flame_last_tick) & 0xffffffff
@@ -4416,7 +5050,7 @@ class Conn:
 
     def spend_magazine_round(self, tick, now):
         self.finish_magazine_reload(now)
-        if not self.magazine_rounds or not self.practice_player_hp or 2 in self.practice_player_damage:
+        if not self.magazine_rounds or not self.practice_player_can_fire(now):
             return False
         if self.magazine_last_tick is not None:
             elapsed_ms = (tick - self.magazine_last_tick) & 0xffffffff
@@ -4543,6 +5177,9 @@ class Conn:
     def setup_practice_bots(self):
         if self.practice_geometry is None:
             self.practice_geometry = map052_geometry()
+        tier = self.parts_state.battle_catalog["tanks"][str(self.arena_loadout["standard"])][1]
+        if tier != self.arena_loadout["tier"]:
+            raise ValueError("Inconsistent garage tier")
         first_enemy_lane = random.randrange(2)
         roster = [(1, 2, "敌方一号"), (2, 2, "敌方二号"), (3, 1, "友方一号")]
         if self.map_rule == "three":
@@ -4550,6 +5187,8 @@ class Conn:
         for index, camp, name in roster:
             loadout = self.parts_state.bot_battle_loadout(self.arena_loadout["tier"], name,
                                                           self.practice_geometry.hulls)
+            if loadout["tier"] != tier:
+                raise ValueError("Mixed-tier match")
             anchor = self.practice_spawn if camp == 1 else self.practice_target_position
             spawn = (self.map_sites[camp-1][int(index in (2,3,5))] if self.map_sites else
                      self.bot_spawn_near(anchor, 0 if index == 1 else (-1 if index == 2 else 1)))
@@ -4643,7 +5282,13 @@ class Conn:
 
     def practice_set_health(self, index, hp):
         if index:
-            self.practice_bots[index].hp = hp
+            bot = self.practice_bots[index]
+            healed = hp - bot.hp
+            bot.hp = hp
+            if healed > 0:
+                # TSM_ARENA_INCHP shows the actual received healing above a remote tank.
+                self.send(frame(52, 142, pb_uint(1, index) + pb_uint(2, healed)),
+                          note="Practice remote healing number")
             packet = frame(52, 148, pb_uint(1, index) + pb_uint(2, hp))
         else:
             self.practice_player_hp = hp
@@ -4724,6 +5369,15 @@ class Conn:
                 self.cast_practice_commander_skill(0, now)
                 self.send_practice_commander_skill(now)
 
+    def show_practice_member_skill(self, index, skill, level):
+        member = self.practice_stats(index).get("crew_skill_members", {}).get(skill)
+        if member is None:
+            return
+        # TSM_ARENA_VIEW_MENBER_SKILL: scene index, standard member ID,
+        # standard skill ID and effective skill level.
+        body = pb_uint(1, index) + pb_uint(2, member) + pb_uint(3, skill) + pb_uint(4, level)
+        self.send(frame(52, 149, body), note="Practice member skill activated")
+
     def cast_practice_commander_skill(self, index, now):
         commander = self.practice_stats(index).get("commander")
         key = (index, "commander")
@@ -4744,6 +5398,7 @@ class Conn:
         if icon in (474, 475):
             self.add_practice_crew_effect(index, "stealth", 20000, 12, {}, index, now)
             self.send_practice_camouflage(index, True)
+        self.show_practice_member_skill(index, skill, level)
         self.rec.write(event="practice_commander_skill", index=index, skill=skill, level=level)
 
     def trigger_practice_crew(self, index, rows, now):
@@ -4778,6 +5433,7 @@ class Conn:
             elif group == "aim":
                 mods = {22: -10000, 23: -10000, 24: -10000}
             self.add_practice_crew_effect(index, "crew_" + group, buff, duration / 1000, mods, index, now)
+            self.show_practice_member_skill(index, skill, level)
             self.rec.write(event="practice_crew_skill", index=index, skill=skill, level=level, buff=buff)
 
     def practice_heal_crew(self, index, amount, now):
@@ -4795,7 +5451,7 @@ class Conn:
         bounce = target_effects.get("crew_bounce")
         guaranteed = bool(bounce and bounce[0] > now)
         ricochet = max(0, min(10000, props.get(9 + plate, 0) + self.practice_crew_modifier(target, 11, now)))
-        if not flame and (guaranteed or (ricochet > 0 and random.randrange(10000) < ricochet)):
+        if ammo == 0 and not flame and (guaranteed or (ricochet > 0 and random.randrange(10000) < ricochet)):
             if guaranteed:
                 self.remove_practice_crew_effect(target, "crew_bounce", now)
             else:
@@ -4818,9 +5474,16 @@ class Conn:
         armor = max(0, props[3 + plate] * (100 - reduction) // 100)
         attack = self.practice_property(source, 1, now)
         percent = {1010: 15, 1020: 30, 1030: 30, 1050: 80, 1100: 15, 1102: 65}.get(ammo, 100)
-        damage = max(1, round(attack * PRACTICE_ARMOR_K / (PRACTICE_ARMOR_K + armor)) * percent // 100)
+        attacker_stats = self.practice_stats(source)
+        tier = attacker_stats["tier"]
+        penetration = attacker_stats["penetration"]
+        effective_armor = armor * PRACTICE_PENETRATION_SCALE / (PRACTICE_PENETRATION_SCALE + penetration)
+        armor_k = PRACTICE_ARMOR_BASE * tier ** 3
+        base_damage = max(1, round(attack * armor_k / (armor_k + effective_armor)))
+        damage = max(1, base_damage * percent // 100)
         self.rec.write(event="practice_shell_hit", source=source, target=target, plate=plate, armor=armor,
-                       attack=attack, ammo=ammo, damage=damage)
+                       effective_armor=effective_armor, penetration=penetration, attack=attack,
+                       ammo=ammo, tier=tier, armor_k=armor_k, damage=damage)
         if not self.apply_practice_damage(source, target, damage, now):
             return
         self.trigger_practice_crew(target, CREW_HIT_SKILLS, now)
@@ -4834,8 +5497,9 @@ class Conn:
             self.practice_set_effect(target, buff, source, duration, now)
             if target == 0:
                 self.send_practice_player_damage()
-        if not flame:
+        if not flame and ammo == 0:
             self.roll_practice_injury(source, target, now)
+            self.roll_practice_engine_fire(source, target, now)
 
     def practice_set_effect(self, target, buff, source, duration, now):
         if target == 0:
@@ -4856,6 +5520,35 @@ class Conn:
                 self.send(frame(55, 6, pb_uint(1, target) + pb_bytes(2, pb_uint(1, instance) + pb_uint(2, buff))),
                           note="Practice bot buff")
             bot.visuals[buff] = (instance, now + duration)
+
+    def roll_practice_engine_fire(self, source, target, now):
+        if not self.practice_health(target) or any(
+                index == target for _, index, _, _ in self.practice_engine_fires):
+            return
+        stats = self.practice_stats(target)
+        chance = stats["prop"][15]
+        if not chance or random.randrange(10000) >= chance:
+            return
+        duration = self.practice_crew_duration(target, 3, ENGINE_FIRE_SECONDS)
+        maximum = stats["prop"][0]
+        prior_damage = 0
+        for tick in range(1, math.ceil(duration) + 1):
+            elapsed = min(tick, duration)
+            total = round(maximum * ENGINE_FIRE_PERCENT_PER_SECOND * elapsed / 100)
+            self.practice_engine_fires.append((source, target, now + elapsed, total - prior_damage))
+            prior_damage = total
+        self.send(frame(52, 146, pb_uint(1, target) + pb_uint(2, ENGINE_FIRE_EFFECT)),
+                  note="Practice engine fire")
+        self.practice_set_effect(target, ENGINE_FIRE_BUFF, source, duration, now)
+        self.rec.write(event="practice_engine_fire", source=source, target=target,
+                       chance=chance, duration=duration, total_damage=prior_damage)
+
+    def extinguish_practice_engine_fire(self, target):
+        self.practice_engine_fires = [fire for fire in self.practice_engine_fires if fire[1] != target]
+        if target:
+            self.clear_bot_visual(self.practice_bots[target], ENGINE_FIRE_BUFF)
+        else:
+            self.clear_practice_hero_buff(ENGINE_FIRE_BUFF)
 
     def roll_practice_injury(self, source, target, now):
         stats = self.practice_stats(target)
@@ -4928,6 +5621,9 @@ class Conn:
             return True
         self.practice_last_death[target] = now
         self.practice_engagements.pop(target, None)
+        for pair in tuple(self.close_duels):
+            if target in pair:
+                del self.close_duels[pair]
         self.team_contacts.pop(target, None)
         for group in tuple(self.practice_crew_effects.get(target, {})):
             self.remove_practice_crew_effect(target, group, now, sync=False)
@@ -4959,6 +5655,7 @@ class Conn:
         victim_id = victim.player_id if victim else PRACTICE_PLAYER_ID
         deaths = victim.deaths if victim else self.practice_deaths
         self.practice_burns = [burn for burn in self.practice_burns if burn[1] != target]
+        self.extinguish_practice_engine_fire(target)
         self.update_practice_report(victim_id, {7: deaths})
         self.update_practice_report(attacker_id, {4: total, 3: kills})
         self.send(frame(57, 1, pb_uint(1, camp) + encode_report_fields({3: self.team_kills()[camp - 1]})),
@@ -5002,6 +5699,8 @@ class Conn:
         previous = time.monotonic()
         refresh_report_at = previous + 1
         start = self.practice_battle_deadline - self.practice_duration
+        # Retire Way_2 before the legacy two-second tween re-enables its empty background.
+        clear_start_at = start + 1.5
         sites = random.sample(random.choice(self.drop_pairs), 2)
         flights = [(start + self.practice_duration * n / 3, (x, self.practice_geometry.point(x,z)[1]+1.15 if self.map_sites else 1.25, z), n)
                    for n, (x, z) in enumerate(sites, 1)]
@@ -5012,6 +5711,10 @@ class Conn:
                     if not self.arena_active.is_set():
                         return
                     now = time.monotonic()
+                    if now >= clear_start_at:
+                        self.send(pkt_common_cancel(5), note="Clear battle start announcement")
+                        self.send(pkt_common_cancel(4), note="Clear countdown backdrop")
+                        clear_start_at = math.inf
                     elapsed = min(0.25, now - previous)
                     previous = now
                     if self.practice_respawn_at is not None and now >= self.practice_respawn_at:
@@ -5081,7 +5784,9 @@ class Conn:
             self.send_practice_player_damage()
         ready = [burn for burn in self.practice_burns if burn[2] <= now]
         self.practice_burns = [burn for burn in self.practice_burns if burn[2] > now]
-        for source, target, _, amount in ready:
+        engine_ready = [fire for fire in self.practice_engine_fires if fire[2] <= now]
+        self.practice_engine_fires = [fire for fire in self.practice_engine_fires if fire[2] > now]
+        for source, target, _, amount in sorted(ready + engine_ready, key=lambda event: event[2]):
             self.apply_practice_damage(source, target, amount, now, burning=True)
         self.tick_practice_mines(now)
 
@@ -5124,23 +5829,18 @@ class Conn:
             self.restore_practice_bot_weapon(bot, now)
             return
         props = bot.loadout["prop"]
-        sight = props[36] / 100
-        if 6 in bot.effects:
-            sight *= 0.75
         units = list(self.practice_units())
         opponents = [(planar_distance(bot.position, position), index, position, yaw)
                      for index, camp, position, yaw in units if camp != bot.camp]
         detectable = [enemy for enemy in opponents if 2040 not in self.practice_effects(enemy[1])
                       and "stealth" not in self.practice_crew_effects.get(enemy[1], {})]
         flame_reach = props.get(40, 0) / 100 if bot.loadout["flame"] else 0
-        spotters = tuple(self.practice_spotters(bot.camp)) if flame_reach else ()
+        spotters = tuple(self.practice_spotters(bot.camp))
         enemies = [(distance, index, position, yaw) for distance, index, position, yaw in detectable
-                   if distance <= sight
-                   and (self.practice_geometry.clear_path(bot.position, position)
-                        or (distance <= flame_reach
-                            and any(planar_distance(observer, position) <= observer_sight
-                                    and self.practice_has_spotting_line(observer, index, position)
-                                    for observer, observer_sight in spotters)))]
+                   if (self.practice_geometry.clear_path(bot.position, position) or distance <= flame_reach)
+                   and any(planar_distance(observer, position) <= observer_sight
+                           and self.practice_has_spotting_line(observer, index, position)
+                           for observer, observer_sight in spotters)]
         defending = self.practice_flag_defense_camp() == bot.camp
         attackable = [enemy for enemy in enemies if self.can_attack_practice_enemy(bot, enemy, now)]
         flag_enemies = [enemy for enemy in attackable if self.inside_practice_flag(enemy[2])] if defending else []
@@ -5155,8 +5855,10 @@ class Conn:
             bot.blocked_since = None
         outnumbered = (enemies[0] if len(opponents) == len(enemies) == 1
                        and sum(camp == bot.camp for _, camp, _, _ in units) >= 2 else None)
-        pursuit = self.choose_practice_bot_pursuit(bot, enemies, attackable, defending, now, outnumbered)
-        attack_target = next((target for target in attackable if pursuit and target[1] == pursuit[1]), None)
+        ranged = self.duel_support_target(bot, units, enemies, attackable, now)
+        pursuit = None if ranged else self.choose_practice_bot_pursuit(
+            bot, enemies, attackable, defending, now, outnumbered)
+        attack_target = ranged or next((target for target in attackable if pursuit and target[1] == pursuit[1]), None)
         if attack_target:
             bot.combat_target, bot.target_challenger = attack_target[1], None
         elif flag_enemies or attackable:
@@ -5180,7 +5882,8 @@ class Conn:
         previous_yaw = bot.yaw
         self.use_bot_items(bot, aim_target, now)
         self.move_practice_bot(bot, movement_target, now, elapsed,
-                               previous_yaw, forced_pursuit=pursuit is not None, search_goal=support_goal or search_goal)
+                               previous_yaw, forced_pursuit=pursuit is not None, search_goal=support_goal or search_goal,
+                               ranged_support=ranged is not None)
         self.restore_practice_bot_weapon(bot, now)
         if attack_target:
             self.cast_practice_commander_skill(bot.index, now)
@@ -5226,6 +5929,60 @@ class Conn:
         if self.practice_camp(source) != self.practice_camp(target) and self.practice_health(source):
             self.practice_engagements[source] = (target, now)
             self.practice_engagements[target] = (source, now)
+
+            if self.map_rule == "three" and self.practice_health(target):
+                pair = tuple(sorted((source, target)))
+                positions = {i: pos for i, _, pos, _ in self.practice_units()}
+                if planar_distance(positions[source], positions[target]) <= HEAVY_CLOSE_DISTANCE:
+                    # A third shot must not replace the original close pair.
+                    self.active_close_duels(positions, now)
+                    if not any(set(pair).intersection(other) for other in self.close_duels if other != pair):
+                        self.close_duels[pair] = now
+
+    def active_close_duels(self, positions, now):
+        for pair, at in tuple(self.close_duels.items()):
+            a, b = pair
+            if (now - at > 7 or a not in positions or b not in positions
+                    or planar_distance(positions[a], positions[b]) > HEAVY_CLOSE_DISTANCE + 4):
+                del self.close_duels[pair]
+        return self.close_duels
+
+    def duel_support_target(self, bot, units, enemies, attackable, now):
+        if self.map_rule != "three" or not attackable:
+            return None
+        positions = {i: pos for i, _, pos, _ in units}
+        known = {i for i, camp, _, _ in units if camp == bot.camp}
+        known.update(e[1] for e in enemies)
+        fighting = set()
+        for pair in self.active_close_duels(positions, now):
+            if bot.index in pair:
+                return None
+            if known.issuperset(pair):
+                fighting.update(pair)
+        if not fighting or any(e[0] <= HEAVY_CLOSE_DISTANCE and e[1] not in fighting for e in attackable):
+            return None
+        choices = [e for e in attackable if e[1] in fighting]
+        return self.choose_practice_bot_target(bot, choices, now) if choices else None
+
+    def duel_support_goal(self, bot, enemy, clearance):
+        distance, _, position, _ = enemy
+        reach = BOT_TARGET_MID_DISTANCE + 5
+        if bot.loadout["flame"]:
+            reach = min(reach, bot.loadout["prop"][40] / 100 * 0.8)
+        gap = reach - distance
+        if gap <= 2 or distance < 0.01:
+            return bot.position
+        x, y, z = bot.position
+        away = math.atan2(x-position[0], z-position[2])
+        for offset in (0, 35, -35, 65, -65):
+            angle = away + math.radians(offset)
+            step = min(5, gap)
+            point = (x + math.sin(angle)*step, y, z + math.cos(angle)*step)
+            if (2 <= point[0] <= self.map_width-2 and 2 <= point[2] <= self.map_width-2
+                    and self.practice_geometry.clear_path(bot.position, point, clearance)
+                    and self.practice_geometry.clear_path(point, position)):
+                return point
+        return bot.position
 
     def practice_support_waypoint(self, bot, units, now, busy):
         ally = None
@@ -5386,7 +6143,7 @@ class Conn:
         bot.combat_target, bot.target_challenger = best[1], None
         return best
 
-    def move_practice_bot(self, bot, enemy, now, elapsed, previous_yaw, forced_pursuit=False, search_goal=None):
+    def move_practice_bot(self, bot, enemy, now, elapsed, previous_yaw, forced_pursuit=False, search_goal=None, ranged_support=False):
         if 3 in bot.effects:
             # Immobilisation cannot finish a return-to-cover order.
             bot.velocity = bot.escape_until = bot.replan_at = 0
@@ -5403,8 +6160,13 @@ class Conn:
             flag_goal = self.practice_flag_patrol_goal(bot, clearance, now)
         else:
             bot.flag_patrol = None
-        flank_goal, retreat_goal = (None, None) if bot.flag_role or not enemy else self.practice_close_maneuver(
-            bot, enemy, clearance)
+        if ranged_support:
+            bot.flank_target = bot.retreat_target = bot.blocked_since = None
+            bot.escape_until = bot.replan_at = 0
+            flank_goal, retreat_goal = None, self.duel_support_goal(bot, enemy, clearance)
+        else:
+            flank_goal, retreat_goal = (None, None) if bot.flag_role or not enemy else self.practice_close_maneuver(
+                bot, enemy, clearance)
         if not enemy or bot.flag_role:
             bot.retreat_target = None
         close_pursuit = bool(not bot.flag_role and enemy and flank_goal is None and retreat_goal is None
@@ -5461,6 +6223,9 @@ class Conn:
         if holding_flag:
             bot.target, bot.navigation_goal = target, flag_goal or bot.position
             bot.path = [flag_goal] if flag_goal is not None else []
+        elif ranged_support:
+            bot.target, bot.navigation_goal = target, aim
+            bot.path = [] if aim == bot.position else [aim]
         elif direct_pursuit:
             bot.target, bot.navigation_goal, bot.path = target, aim, [aim]
         elif now >= bot.escape_until and (target != bot.target or now >= bot.replan_at
@@ -5816,7 +6581,7 @@ class Conn:
                 delay *= 0.8
             bot.aim_ready_at = now + delay / (0.75 if 8 in bot.effects else 1)
         self.turn_bot_turret(bot, desired_yaw, now, elapsed, changed_target)
-        if any(effect in bot.effects for effect in (2, 1020, 1030)):
+        if any(effect in bot.effects for effect in (2, 8, 1020, 1030)):
             bot.aim_aligned_at = None
             self.stop_practice_bot_flame(bot, now)
             return
@@ -6038,28 +6803,34 @@ class Conn:
                        attack_shared_seconds=BOT_ATTACK_ITEM_COOLDOWN if item in BOT_ATTACK_ITEMS else 0)
         return True
 
+    def cleanse_practice_unit(self, target, now):
+        effects = self.practice_effects(target)
+        for key in (*PRACTICE_INJURY_BUFFS, 1010, 1020, 1030, 1040, 1041, 1042, 1100):
+            effects.pop(key, None)
+        self.practice_burns = [burn for burn in self.practice_burns if burn[1] != target]
+        self.extinguish_practice_engine_fire(target)
+        for buff in (*PRACTICE_INJURY_BUFFS.values(), 12, 13, 14, 15, 40):
+            if target:
+                self.clear_bot_visual(self.practice_bots[target], buff)
+            else:
+                self.clear_practice_hero_buff(buff)
+        if not target:
+            self.practice_player_damage.clear()
+            self.send_practice_player_damage(now)
+        self.practice_set_effect(target, 42, target, 1, now)
+
     def use_bot_items(self, bot, enemy, now):
         maximum = self.practice_property(bot.index, 0, now)
-        if 2 in bot.effects and self.spend_bot_item(bot, 2090, now):
-            for key in tuple(bot.effects):
-                if key not in (2000, 2040):
-                    del bot.effects[key]
-            for buff in (*PRACTICE_INJURY_BUFFS.values(), 12, 13, 14, 15, 40):
-                self.clear_bot_visual(bot, buff)
-            self.practice_burns = [burn for burn in self.practice_burns if burn[1] != bot.index]
-            self.practice_set_effect(bot.index, 42, bot.index, 1, now)
+        if ((any(effect in bot.effects for effect in (2, 8, 1020))
+             or any(index == bot.index for _, index, _, _ in self.practice_engine_fires))
+                and self.spend_bot_item(bot, 2090, now)):
+            self.cleanse_practice_unit(bot.index, now)
         elif bot.hp * 2 < maximum and self.spend_bot_item(bot, 2050, now):
             amount = maximum * 15 // 100
             self.heal_practice_bot(bot, amount, now)
             bot.repairs.extend((now + tick, amount * tick // 5 - amount * (tick - 1) // 5) for tick in range(1, 6))
         elif enemy and enemy[0] <= 5 and self.spend_bot_item(bot, 3000, now):
-            self.practice_mine_serial += 1
-            index = self.practice_mine_serial
-            self.practice_mines.append((index, bot.index, bot.position, now + 0.5, now + 60))
-            x, _, z = bot.position
-            self.send(frame(52, 113, pb_uint(1, index) + pb_uint(2, bot.camp) + pb_bytes(3, "地雷")
-                            + pb_bytes(4, encode_arena_position((x, 0.73, z))) + pb_uint(5, 1)
-                            + pb_uint(6, 1) + pb_uint(7, 0)), note="Practice bot mine armed")
+            self.place_practice_mine(bot.index, bot.position, now)
         elif enemy and 12 <= enemy[0] <= 35 and bot.loadout["type"] == 0:
             for item, duration, buff in ((2040, 10, 10),
                                          (REFINED_FUEL_ITEM, REFINED_FUEL_SECONDS, REFINED_FUEL_BUFF)):
@@ -6069,6 +6840,15 @@ class Conn:
                     if item == 2040:
                         self.send_bot_camouflage(bot, True)
                     break
+
+    def place_practice_mine(self, source, position, now):
+        self.practice_mine_serial += 1
+        index = self.practice_mine_serial
+        self.practice_mines.append((index, source, position, now + 0.5, now + 60))
+        x, _, z = position
+        self.send(frame(52, 113, pb_uint(1, index) + pb_uint(2, self.practice_camp(source)) +
+                        pb_bytes(3, "地雷") + pb_bytes(4, encode_arena_position((x, 0.73, z))) +
+                        pb_uint(5, 1) + pb_uint(6, 1) + pb_uint(7, 0)), note="Practice mine armed")
 
     def tick_practice_mines(self, now):
         remaining = []
@@ -6092,8 +6872,8 @@ class Conn:
         return self.practice_bots[index].camp if index else 1
 
     def heal_practice_bot(self, bot, amount, now):
-        bot.hp = min(self.practice_property(bot.index, 0, now), bot.hp + amount)
-        self.send(frame(52, 148, pb_uint(1, bot.index) + pb_uint(2, bot.hp)), note="Practice bot healed")
+        hp = min(self.practice_property(bot.index, 0, now), bot.hp + amount)
+        self.practice_set_health(bot.index, hp)
 
     def clear_bot_visual(self, bot, buff):
         previous = bot.visuals.pop(buff, None)
@@ -6363,7 +7143,7 @@ class Conn:
             fields.update({0: loadout["standard"], 1: loadout["paint"], 3: kills, 4: damage,
                            7: deaths, 8: int(player == mvp), 21: loadout["vip"],
                            23: loadout["stars"] * 10, 36: int(player != PRACTICE_PLAYER_ID),
-                           41: loadout["evolution"]})
+                           41: loadout["evolution"], 15: loadout.get("rank_level", 1)})
             if player == PRACTICE_PLAYER_ID and self.practice_settled:
                 fields[15], fields[5], fields[13] = self.rank_result
             data = pb_bytes(1, loadout["name"]) + pb_bytes(2, player) + pb_uint(3, camp)
@@ -6624,8 +7404,8 @@ class Conn:
         effects = self.practice_player_effects
         if effects.get(REFINED_FUEL_ITEM, 0) > now:
             props[18] *= 2
-        flags = ((0, 3 in active), (1, 2 in active or 1020 in effects),
-                 (3, 1030 in effects), (5, 1010 in effects))
+        flags = ((0, 3 in active), (1, not self.practice_player_can_fire(now)),
+                 (2, False), (3, 1030 in effects), (5, 1010 in effects))
         payload = encode_fight_properties(props) + b"".join(
             pb_bytes(2, pb_uint(1, flag) + pb_uint(2, value)) for flag, value in flags)
         self.send(frame(53, 2, payload), note="Practice damage controls")
@@ -6760,7 +7540,7 @@ def run_server(args):
     catalog_path = getattr(args, "parts_catalog", None)
     catalog = json.loads(Path(catalog_path).read_text(encoding="utf-8")) if catalog_path else None
     supply_path = getattr(args, "supply_socket", None)
-    parts_state = DepotPartsState(depot, parts_path, catalog, bool(supply_path)) if parts_path else None
+    parts_state = DepotPartsState(depot, parts_path, catalog, bool(supply_path or getattr(args, "offline_supply", False))) if parts_path else None
     delay = getattr(args, "match_start_delay", 0.0)
     ms_host = getattr(args, "match_start_host", "") or args.advertise_host
     match_start = (ms_host, args.port + 2, delay) if delay > 0 else None
@@ -6903,6 +7683,7 @@ def main():
     ap.add_argument("--seconds", type=int, default=120, help="总时长秒数，0 表示持续运行")
     ap.add_argument("--parts-save", help="本地配件装配状态文件，配合 --depot full 使用")
     ap.add_argument("--parts-catalog", help="按车型标准 ID 索引的本地配件和槽位表")
+    ap.add_argument("--offline-supply", action="store_true", help="Enable in-game supply without a control socket")
     ap.add_argument("--supply-socket", help="仅本机同用户可访问的离线补给 Unix 套接字")
     ap.add_argument("--log", help="jsonl 路径，必须不存在（每次换名）")
     ap.add_argument("--selftest", action="store_true", help="本机自测协议实现")
@@ -6931,3 +7712,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

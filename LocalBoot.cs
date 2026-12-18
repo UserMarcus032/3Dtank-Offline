@@ -3,11 +3,11 @@ using System.IO;
 using System.Threading;
 using UnityEngine;
 using ICSharpCode.SharpZipLib.Zip;
-public static class LocalBoot {
+public static partial class LocalBoot {
  static AndroidJavaObject process;
  static int port;
  static void Unpack(string dir,string apk){
-    string marker=dir+"/build-a01";
+    string marker=dir+"/build-arm13";
     if(File.Exists(marker)&&File.Exists(dir+"/bin/python3.13"))return;
     Directory.CreateDirectory(dir);
     ZipFile z=new ZipFile(apk);
@@ -33,22 +33,25 @@ public static class LocalBoot {
  }
  public static int Start(){
    try{
-    if(process!=null){
-      try{process.Call<int>("exitValue");process=null;}catch(Exception){return port;}
+    if(process!=null && port>0){
+      try{process.Call<int>("exitValue");process=null;}catch(Exception){if(port>0)return port;}
     }
     AndroidJavaObject act=new AndroidJavaClass("com.unity3d.player.UnityPlayer").GetStatic<AndroidJavaObject>("currentActivity");
     string dir=act.Call<AndroidJavaObject>("getFilesDir").Call<string>("getAbsolutePath")+"/local";
-    Unpack(dir,act.Call<string>("getPackageCodePath"));
+    port=0; Unpack(dir,act.Call<string>("getPackageCodePath"));
     string ready=dir+"/ready";
     if(File.Exists(ready)) File.Delete(ready);
     int pid=new AndroidJavaClass("android.os.Process").CallStatic<int>("myPid");
     AndroidJavaObject rt=new AndroidJavaClass("java.lang.Runtime").CallStatic<AndroidJavaObject>("getRuntime");
     process=rt.Call<AndroidJavaObject>("exec",dir+"/bin/python3.13 -B -S "+dir+"/boot.py "+pid);
-    for(int i=0;i<150;i++){
-      if(File.Exists(ready)){port=int.Parse(File.ReadAllText(ready));return port;}
+    for(int i=0;i<320;i++){
+      if(File.Exists(ready)){port=int.Parse(File.ReadAllText(ready));if(port>0)return port;}
       Thread.Sleep(30);
     }
-    throw new Exception("Local server timed out");
+    process.Call("destroy"); process=null; throw new Exception("Local server timed out");
    }catch(Exception ex){Debug.LogError("Offline boot: "+ex);return 0;}
  }
 }
+
+
+
