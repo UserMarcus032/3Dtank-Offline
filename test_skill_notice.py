@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-e = SimpleNamespace(**runpy.run_path(sys.argv[1]))
+e = SimpleNamespace(**runpy.run_path(sys.argv[1] if len(sys.argv)>1 else "localgame.py"))
 with tempfile.TemporaryDirectory() as tmp:
     depot = Path("depot.json") if Path("depot.json").exists() else e.default_depot_path()
     state = e.DepotPartsState(e.load_depot(depot), Path(tmp)/"save.json",
@@ -47,3 +47,27 @@ with tempfile.TemporaryDirectory() as tmp:
         c.trigger_practice_crew(1,e.CREW_KILL_SKILLS,105)
     assert notifications()==[(0,5101,250,80),(1,5101,250,80),(0,3530,29,60),(1,3503,17,45)]
     print("PASS member attribution, self/remote activation, shared effect, chance and cooldown")
+
+    for std, expected_skill in ((5002,207),(5102,257),(5110,265)):
+        c.practice_crew_ready.clear()
+        stats = state.calculate_battle_loadout("117",1,(),{"commander": member(std,80,[])},{})
+        assert stats["commander"] == (expected_skill,80)
+        assert stats["crew_skill_members"][expected_skill] == std
+        camo = []
+        c.send_practice_camouflage = lambda index, enabled: camo.append((index,enabled))
+        effects.clear()
+        c.cast_practice_commander_skill(0,200)
+        assert notifications()[-1] == (0,std,expected_skill,80)
+        assert effects[0][1] == "defense" and effects[0][3] == 25
+        assert effects[-1][1:4] == ("stealth",20000,12)
+        assert camo == [(0,True)]
+    active = e.practice_crew_catalog()["active"]
+    for skill in ("204","254","262"):
+        assert len(active[skill]) == 80
+        for _, _, _, duration, modifiers in active[skill]:
+            assert duration == 25000
+            assert modifiers["22"] == modifiers["23"] == modifiers["24"] < 0
+    for skill, expect in (("204",(-1142,-3437)),("254",(-1632,-4910)),("262",(-490,-1473))):
+        mods = active[skill][-1][-1]
+        assert (mods["21"],mods["22"]) == expect
+    print("PASS Foch uses Evasion across qualities; Precision covers all three spread modifiers")

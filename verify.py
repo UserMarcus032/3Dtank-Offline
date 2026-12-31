@@ -1,6 +1,6 @@
 import sys,os,zipfile,subprocess,tempfile,shutil,time,socket,json
 from pathlib import Path
-apk=Path('Offline-Alpha13-ARM.apk').resolve()
+apk=Path(sys.argv[1] if len(sys.argv)>1 else 'Offline-Alpha13-ARM.apk').resolve()
 with tempfile.TemporaryDirectory(dir='.') as tmp:
  root=Path(tmp).resolve()
  with zipfile.ZipFile(apk) as z:

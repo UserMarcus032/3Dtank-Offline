@@ -7,7 +7,7 @@ public static partial class LocalBoot {
  static AndroidJavaObject process;
  static int port;
  static void Unpack(string dir,string apk){
-    string marker=dir+"/build-arm13";
+    string marker=dir+"/build-arm-crew-donor-xp";
     if(File.Exists(marker)&&File.Exists(dir+"/bin/python3.13"))return;
     Directory.CreateDirectory(dir);
     ZipFile z=new ZipFile(apk);

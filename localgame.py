@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 from functools import lru_cache
-from map_runtime import next_match, select_match, terrain
+from map_runtime import BIOCHEMICAL_ENTRY, ENCOUNTER_ENTRY, next_match, select_match, terrain
 from practice_world import (HeavyCoverPlan, PracticeBot, angle_delta, angle_to, footprint_gap, hull_footprint,
                             map052_geometry, planar_distance, subtract, vehicle_fraction)
 
@@ -43,17 +43,48 @@ COIN_EXCHANGES = (
 GIFT_SHOP = {
     920001: ("合金大礼包", "获得150合金", 342, 2, 30, 20, 5, 150),
     920002: ("炮弹大礼包", "含燃烧弹×8、高爆弹×8、修理箱×4", 418, 3, 500, 2, 9013, 1),
-    # 2026-12-01 13:20 应先生要求补一个大额合金包：2000 钻换 30000 合金，每日 1 份。
+    # 2026-12-01 13:20 应先生要求补一个大额合金包：2000 钻换 30000 合金，每日 2 份。
     # currency=2 是钻石（balances[1]），reward=5 是「直接加合金」那一路（balances[2]），
     # 图标沿用 342（合金大礼包那颗），分页按 currency 落在钻石页。
-    920003: ("超级合金大礼包", "获得30000合金", 342, 2, 2000, 1, 5, 30000),
+    920003: ("超级合金大礼包", "获得30000合金", 342, 2, 2000, 2, 5, 30000),
     # Offline ticket packs. One pack funds one ten-shot round.
     920004: ("普通打靶弹礼包", "普通打靶场使用，含初级打靶弹×10", 343, 1, 5000, 10, 8021, 10),
     920005: ("黄金打靶弹礼包", "黄金打靶场使用，含中级打靶弹×10", 344, 2, 200, 10, 8022, 10),
     920006: ("钻石打靶弹礼包", "钻石打靶场使用，含高级打靶弹×10", 345, 2, 500, 10, 8023, 10),
     920007: ("炮弹大礼包", "含燃烧弹×8、高爆弹×8、修理箱×4", 418, 2, 20, 5, 9013, 1),
-    920008: ("新三坦图纸宝箱", "开启获得50合金和一张随机新三坦图纸", 418, 2, 50, 5, 9011, 1),
+    920008: ("新三坦图纸宝箱", "开启获得50合金和一张随机新三坦图纸", 418, 2, 50, 15, 9011, 1),
+    920009: ("进阶勋章", "获得100枚进阶勋章，用于成员进阶", 467, 2, 800, 10, 7, 100),
 }
+
+
+# Sell only blueprints consumed by the current evolution or tank purchase rules.
+BLUEPRINT_SHOP = {
+    # Item: (name, icon, diamonds per pack, units per pack, daily packs)
+    8009: ("喷火BT-SV设计图", 438, 60, 1, 10),
+    8010: ("喷火3号A型设计图", 438, 60, 1, 10),
+    8011: ("喷火蝉式设计图", 438, 60, 1, 10),
+    8013: ("哈其开斯H35设计图", 438, 60, 1, 10),
+    8014: ("AMX 40设计图", 438, 60, 1, 10),
+    8015: ("AMX ELC设计图", 438, 60, 1, 10),
+    8017: ("重型火炮SU-18设计图", 438, 60, 1, 10),
+    8018: ("重型火炮SU-26设计图", 438, 60, 1, 10),
+    8019: ("重型火炮SU-8设计图", 438, 60, 1, 10),
+    8024: ("初级低精密设计图", 500, 100, 10, 10),
+    8025: ("高级低精密设计图", 500, 150, 10, 10),
+    8027: ("初级中精密设计图", 501, 100, 10, 10),
+    8028: ("高级中精密设计图", 501, 150, 10, 10),
+    8030: ("初级高精密设计图", 502, 100, 10, 10),
+    8031: ("高级高精密设计图", 502, 150, 10, 10),
+    8040: ("钢铁喷火貂蝉设计图", 438, 80, 1, 10),
+    8041: ("T69(弹夹型)设计图", 438, 80, 1, 10),
+    8042: ("火炮油罐车设计图", 438, 80, 1, 10),
+    8043: ("地狱火改I设计图", 438, 80, 1, 10),
+    8044: ("地狱火改II设计图", 438, 80, 1, 10),
+    8045: ("地狱火改III设计图", 438, 80, 1, 10),
+}
+for item, (name, icon, price, count, limit) in BLUEPRINT_SHOP.items():
+    usage = "用于研发坦克" if item >= 8040 else "用于坦克进阶"
+    GIFT_SHOP[940000 + item] = (name, f"每份{count}张，{usage}", icon, 2, price, limit, item, count)
 
 # Original shop preview item -> crew standard. Deliver the member directly.
 SHOP_CREW = {
@@ -101,17 +132,37 @@ WAREHOUSE_FIXED_REWARDS_ONLY = {9001, 9005}
 # Original warehouse reward item IDs and their matching standard member/tank IDs.
 TASK_CREW_ITEMS = {
     **{item: std for item, (std, _) in SHOP_CREW.items()},
-    6007: 3502, 6003: 3401, 6016: 2404, 6018: 1401,
-    6013: 1402, 6014: 2402, 6015: 3404, 6017: 2401, 6019: 1404, 6020: 3402,
+    6000: 1404, 6001: 1303, 6003: 3401, 6004: 3401, 6007: 3502,
+    6013: 1402, 6014: 2402, 6015: 3404, 6016: 2404, 6017: 2401,
+    6018: 1401, 6019: 1404, 6020: 3402, 6021: 3401, 6022: 2402,
+    6023: 1402, 6024: 3404, 6025: 1301, 6026: 3301, 6027: 2301,
+    6031: 3524, 6033: 3526, 6038: 1204, 6039: 2203, 6040: 3305,
+    6041: 2304, 6042: 1301, 6517: 3106,
+    **dict.fromkeys(range(6044, 6060), 3502),
     **{6501 + i: 5001 + i for i in range(8)},
+    **{6509 + i: 5101 + i for i in range(8)},
+    **{6518 + i: 5109 + i for i in range(8)},
 }
 TASK_TANK_ITEMS = {
-    7015: "103", 7016: "118", 7017: "69", 7018: "27", 7019: "28",
-    7020: "35", 7021: "107", 7022: "31", 7023: "104", 7024: "111",
-    7025: "73", 7030: "66", 7031: "112", 7032: "700", 7033: "701",
-    7034: "702", 7036: "704", 7037: "705", 7038: "706", 7040: "708",
-    7041: "709", 7042: "710", 7045: "186", 7052: "185",
+    7000: "65", 7004: "125", 7005: "127", 7006: "124", 7007: "126",
+    7008: "128", 7009: "129", 7010: "130", 7011: "131", 7012: "134",
+    7013: "122", 7014: "123", 7015: "103", 7016: "118", 7017: "69",
+    7018: "27", 7019: "28", 7020: "35", 7021: "107", 7022: "31",
+    7023: "104", 7024: "111", 7025: "73", 7026: "133", 7027: "132",
+    7028: "36", 7029: "74", 7030: "66", 7031: "112", 7032: "700",
+    7033: "701", 7034: "702", 7035: "703", 7036: "704", 7037: "705",
+    7038: "706", 7039: "707", 7040: "708", 7041: "709", 7042: "710",
+    7043: "711", 7044: "712", 7045: "186", 7046: "187", 7047: "189",
+    7048: "190", 7049: "191", 7050: "192", 7051: "188", 7052: "185",
+    7053: "193", 7054: "194", 7055: "195", 7056: "196", 7057: "197",
+    7058: "198", 7059: "199", 7060: "321", 7061: "322", 7062: "323",
+    7063: "324", 7064: "713", 7065: "714", 7066: "715", 7067: "720",
+    7068: "721", 7069: "722",
 }
+# Diamond-priced golden variants present in the tank-card catalog.
+GOLDEN_TANK_CARDS = {7016, 7018, 7019, 7021, 7030, 7046, 7052}
+# Typical same-tier golden price, with the adjacent bracket for tiers without one.
+TANK_CARD_FALLBACK_DIAMONDS = (0, 5000, 5000, 5000, 15000, 15000, 15000, 45000)
 TASK_LIMITED_TANK_ITEMS = {
     11004: "136", 11005: "137", 11006: "138", 11007: "139", 11008: "140",
     11010: "142", 11011: "143", 11012: "144", 11014: "146", 11016: "148",
@@ -153,18 +204,23 @@ def military_rank(total):
     # The report subtracts the match gain from Exp to animate its slider.
     return level, total, RANK_XP[min(level,99)], title
 
-def rank_gain(events, battle, vip, total):
+def battle_base_experience(events, battle):
     base = (150 + 100*int(bool(events["wins"])) + 100*int(bool(battle["mvp"]))
             + 40*min(8, max(0,events["kills"])) + min(400,max(0,events["damage"])//250))
     if battle.get("encounter"):
-        base = base * 5 // 4
+        base *= 5
+    return base
+
+
+def rank_gain(events, battle, vip, total):
+    base = battle_base_experience(events, battle)
     bonus = base * RANK_VIP_PERCENT[min(vip,5)] // 100
     room = max(0, RANK_XP[-1] - total)
     return min(room,base), min(max(0,room-base),bonus)
 
 # Cumulative nominal diamonds from the offline recharge tiers.
 VIP_THRESHOLDS = (0, 60, 300, 500, 1000, 2000, 5000, 10000, 30000, 60000,
-                  100000, 200000, 300000)
+                  100000, 200000, 300000, 400000)
 # Gold, VIP cannon boxes, free revives, target ammo ID and ammo count.
 VIP_BENEFITS = (
     (0, 0, 0, 0, 0),
@@ -172,10 +228,25 @@ VIP_BENEFITS = (
     (1500, 0, 4, 8021, 3), (2000, 0, 5, 8022, 1), (2500, 0, 6, 8022, 1),
     (3000, 0, 7, 8022, 2), (3500, 1, 10, 8022, 3), (4000, 2, 20, 8023, 1),
     (4500, 3, 500, 8023, 1), (5000, 4, 500, 8023, 2), (6000, 5, 500, 8023, 2),
+    (7000, 6, 500, 8023, 3),  # Offline VIP13 tier.
 )
 VIP_TARGET_NAMES = {8021: "普通", 8022: "黄金", 8023: "钻石"}
 VIP_RESET_HOUR = 6
 VIP_CANNON_BOX = 9017
+# M, D and S research-tree vehicles visible in the game's tier 1–7 roster.
+ENCOUNTER_RESEARCH_IDS = (
+    *range(1, 8), *range(11, 17), *range(20, 24), 115,
+    *range(39, 46), *range(49, 55), *range(58, 62), 116,
+    *range(77, 84), *range(87, 93), *range(96, 100), 117,
+)
+ENCOUNTER_TEAM_SIZE = 7
+ENCOUNTER_PRICES = (50, 100, 150, 200)
+ENCOUNTER_SWEEP_COINS = 14040
+ENCOUNTER_SWEEP_EXP = battle_base_experience({"wins": 0, "kills": 0, "damage": 0},
+                                             {"encounter": True, "mvp": False})
+ENCOUNTER_SPEEDS = (25, 23, 20)
+ENCOUNTER_SPAWN_SPACING = 11
+ENCOUNTER_RETREAT_RANGE = 1.25
 PRACTICE_RESPAWN_SECONDS = 10
 PRACTICE_RESPAWN_PROTECTION = 5
 PRACTICE_INVINCIBLE_BUFF = 33
@@ -554,7 +625,15 @@ TASK_DESCRIPTIONS = {
 CREW_RECRUIT_PRICES = (20, 100, 900)
 CREW_RECRUIT_LIMITS = (0, 10, 2)
 CREW_FREE_DRAWS = (1, 0, 0)
+CREW_WASH_DAILY_LIMIT = 10
+CREW_RESET_HOUR = 6
 CREW_LEVEL_CAP = 80
+CREW_INNATE_SKILLS = {
+    3407: 19, 3408: 20, 3409: 5, 3500: 21, 3501: 22,
+    3503: 23, 3504: 24, 3505: 25, 3521: 26, 3522: 27,
+    3523: 28, 3525: 29, 3527: 30, 3528: 31, 3529: 33,
+    3530: 32, 3532: 34,
+}
 # 00041.bin: required level, duplicate count, medals, coins.
 CREW_NAME_GROUP = {1401: 1, 1402: 2, 1403: 2, 1404: 3, 1405: 3, 1406: 1, 2401: 4, 2402: 5, 2403: 5, 2404: 6, 2405: 6, 2406: 4, 3401: 7, 3402: 8, 3403: 8, 3404: 9, 3405: 9, 3406: 7, 3407: 10, 3408: 11, 3409: 12, 3410: 7, 3500: 13, 3501: 14, 3503: 15, 3504: 16, 3505: 17, 3506: 2, 3507: 5, 3508: 9, 3509: 6, 3510: 4, 3511: 1, 3512: 3, 3513: 8, 3514: 7, 3515: 5, 3516: 2, 3517: 9, 3521: 18, 3522: 19, 3523: 20, 3524: 21, 3525: 22, 3526: 23, 3527: 24, 3528: 25, 3529: 26, 3530: 27, 3531: 29, 3532: 28}
 CREW_ADVANCE = {
@@ -571,7 +650,11 @@ DURABILITY_MAX = 150
 WEAR_PER_MATCH = 10
 WEAR_PER_DEATH = 5
 REPAIR_COINS_PER_TIER = 1
-PRACTICE_SKIES = (0, 3, 1)  # summer day, winter day, winter night
+# Sky flags: 0 normal day, 3 winter day, 1 night (winter materials where available).
+PRACTICE_SKIES_BY_MAP = {
+    **dict.fromkeys((50, 52, 61, 64, 66, 72, 77, 83, 88, 99), (0, 3, 1)),
+    73: (0, 1),  # Has night lighting; no alternate winter materials or snow effect.
+}
 
 
 def varint(n):
@@ -616,9 +699,8 @@ PRACTICE_MAP_CENTER_052 = (125.0, 125.0)
 # The chassis is rotated 180 degrees relative to the client root on spawn.
 PRACTICE_SPAWN_ROOT_OFFSET = 180
 # The supplied garage readout includes equipped bonuses, in front/side/rear order.
-PRACTICE_ARMOR_BASE = 40
-PRACTICE_PENETRATION_SCALE = 125
 PRACTICE_VIEW_DISTANCE = 75
+PRACTICE_PROXIMITY_SPOTTING = 50
 PRACTICE_SIGHT_LOSS_DELAY = 0.65
 PRACTICE_DAMAGE_DURATION = 5.0
 ENGINE_FIRE_BUFF = 3
@@ -645,7 +727,15 @@ CAMO_NET_SECONDS = 10
 PRACTICE_TOOL_COOLDOWNS = {REFINED_FUEL_ITEM: REFINED_FUEL_COOLDOWN, REPAIR_KIT_ITEM: REPAIR_KIT_COOLDOWN,
                            CAMO_NET_ITEM: 60, FIRE_EXTINGUISHER_ITEM: 6, 2090: 30, 3000: 60}
 PRACTICE_COUNTDOWN = 5
-PRACTICE_SUMMARY_SECONDS = 5
+BIO_FREE_MOVEMENT_SECONDS = 10
+BIO_BOT_COUNT = 5
+BIO_UPGRADE_PRICES = (20, 50)
+BIO_INFECTION_BUFFS = (2689, 2690, 2691)
+BIO_CONTACT_SECONDS = 30
+BIO_TARGET_PULSE_SECONDS = 0.18
+BIO_INFECTION_STEPS = (1, 2, 3)
+BIO_REACH = 16
+BIO_AMMO = 9999
 PRACTICE_PLAYER_ID = "1001"
 PRACTICE_DROP_INDEX = 100
 # Client IDs and buff durations from tables 00004/00048. Magnitudes are local tuning.
@@ -666,12 +756,16 @@ PRACTICE_CAPTURE_CENTER = (113.42, 139.56)
 PRACTICE_CAPTURE_RADIUS = 10.30
 PRACTICE_CAPTURE_SECONDS = 30
 PRACTICE_CAPTURE_MIN_BATTLE_SECONDS = 4 * 60 + 30
+ENCOUNTER_BATTLE_SECONDS = 5 * 60
 PRACTICE_CAPTURE_RUSH_SECONDS = 120
 FLAMETHROWER_FIRE_TYPE = 2
 # Offline short-range setting. Property 40 is transmitted in hundredths of a map unit.
 FLAMETHROWER_RANGE = 20
 FIRE_TICK_TOLERANCE_MS = 25
-PRACTICE_AMMO_TYPES = frozenset((0, 1010, 1020, 1030, 1040, 1050, 1100, 1101, 1102))
+SLOW_SHELL_ITEM = 1000
+SILENCE_SHELL_ITEM = 1020
+TURRET_LOCK_SHELL_ITEM = 1030
+PRACTICE_AMMO_TYPES = frozenset((0, SLOW_SHELL_ITEM, 1010, 1020, 1030, 1040, 1050, 1100, 1101, 1102))
 BOT_ITEM_PUBLIC_COOLDOWN = 2
 BOT_ATTACK_ITEM_COOLDOWN = 10
 BOT_ATTACK_ITEMS = (PRACTICE_AMMO_TYPES - {0}) | {3000}
@@ -861,6 +955,7 @@ class DepotPartsState:
         self.fuel = {}
         self.tasks = {"task_rank_v1": True}
         self.map_rotation = {}
+        self.encounter_attempts = {}
         self.durability = {}
         self.settings = [0, 0, 0, 0]
         self.fuel_admission = None
@@ -937,7 +1032,7 @@ class DepotPartsState:
                     "members": dict(decode_crew_member(record) for field, wire, record, _
                                     in protobuf_fields(packet[4:]) if (field, wire) == (1, 2)),
                     "capacity": required_field(packet[4:], 2, 0), "next": 1,
-                    "day": "", "draws": [0, 0, 0], "free": [0, 0, 0], "wash": {},
+                    "day": "", "draws": [0, 0, 0], "free": [0, 0, 0], "wash": {}, "wash_used": 0,
                 }
         self.balances = None if summoner is None or diamonds is None else (
             required_field(summoner, 6, 0), diamonds, required_field(summoner, 24, 0)
@@ -952,6 +1047,7 @@ class DepotPartsState:
             saved = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             self.normalize_crew_roster()
+            self.normalize_equipped_parts()
             return
         if not isinstance(saved, dict):
             raise ValueError("invalid parts save")
@@ -981,6 +1077,7 @@ class DepotPartsState:
                 self.credit_task_rank(owed)
             self.tasks["task_rank_v1"] = True
         self.map_rotation = saved.pop("_map_rotation", {})
+        self.encounter_attempts = saved.pop("_encounter_attempts", {})
         self.settings = saved.pop("_settings", self.settings)
         self.durability = saved.pop("_durability", {})
         if len(self.settings) != 4 or any(v not in (0, 1) for v in self.settings):
@@ -1069,13 +1166,21 @@ class DepotPartsState:
                 key = tank, int(part_id)
                 if key in self.flags:
                     self.flags[key] = equipped
+        repaired_parts = self.normalize_equipped_parts()
+        # Older shop purchases stored this currency as an unusable warehouse item.
+        # Removing the old entry and adding the balance in the same save makes this idempotent.
+        migrate_medals = self.shop_items.pop("7", 0)
+        if migrate_medals:
+            if not 0 <= self.medals + migrate_medals <= 2147483647:
+                raise ValueError("进阶勋章超出余额上限")
+            self.medals += migrate_medals
         expired = self.expire_reward_tanks()
         # Upgrade saves that already completed today's five wins.
         if (self.tasks.get("day") == self.task_day() and self.tasks.get("today", {}).get("wins", 0) >= 5
                 and self.daily_boxes_due() > 0):
             self.grant_daily_medal_box()
             self.save()
-        elif owed or expired:
+        elif owed or expired or migrate_medals or repaired_parts:
             self.save()
 
     def expire_reward_tanks(self):
@@ -1122,6 +1227,24 @@ class DepotPartsState:
             return self.part_prices.get(tank, ((), 0, ()))
         model = self.catalog.get(self.owned_tanks.get(tank))
         return model["parts"] if model is not None else ((), 0, ())
+
+    def exclusive_part_groups(self, tank):
+        ids, _, _ = self.part_rule(tank)
+        if len(ids) != 8:
+            return ()
+        # Original TankPartsData.mLoc groups for the eight catalog entries.
+        return tuple((ids[first], ids[second]) for first, second in ((0, 3), (1, 4), (2, 5), (6, 7)))
+
+    def normalize_equipped_parts(self):
+        changed = False
+        for tank in {owner for (owner, _), equipped in self.flags.items() if equipped}:
+            for group in self.exclusive_part_groups(tank):
+                first, second = ((tank, part) for part in group)
+                if self.flags.get(first) and self.flags.get(second):
+                    remove = second if self.levels[first] >= self.levels[second] else first
+                    self.flags[remove] = False
+                    changed = True
+        return changed
 
     def slot_rule(self, tank):
         if self.catalog is None:
@@ -1338,7 +1461,12 @@ class DepotPartsState:
             for prop, kind, value in catalog["crew"].get(f"{group}/{level}", ()):
                 if prop in member_indices:
                     bonuses[member_indices[prop]][kind] += value
-            for _, skill_id, skill_level, _ in member["skills"]:
+            innate = CREW_INNATE_SKILLS.get(member["std"])
+            for slot, skill_id, skill_level, _ in member["skills"]:
+                # A legacy advance can duplicate a newly restored innate skill.
+                # Keep the advance available for washing, but count its effect once.
+                if skill_id == innate and slot != 0 and member["skills"][0][:2] == [0, innate]:
+                    continue
                 prop, kind, value = catalog["skills"].get(f"{skill_id}/{skill_level}", (0, 0, 0))
                 if prop in skill_indices:
                     bonuses[skill_indices[prop]][kind] += value
@@ -1382,9 +1510,13 @@ class DepotPartsState:
         # static radius. Offset that term so the excess radius shrinks in the garage's aim time.
         move_spread = round(100 * radius * (move_ring + 1 - ring_scale))
         static_radius = radius * ring_scale / 100
-        rotate_spread = max(0, round(10000 * (1.8 / ring_scale - static_radius)))
+        gun_control = catalog.get("gun_control", {}).get(standard)
+        if gun_control is None:
+            rotate_spread = max(0, round(10000 * (1.8 / ring_scale - static_radius)))
+            fire_spread = max(0, round(10000 * (1.5 / ring_scale - static_radius)))
+        else:
+            rotate_spread, fire_spread, expansion_speed = gun_control
         rotate_spread = rotate_spread * max(0, 10000 - resistances.get("rotation_spread", 0)) // 10000
-        fire_spread = max(0, round(10000 * (1.5 / ring_scale - static_radius)))
         ricochet_flat, ricochet_percent, ricochet_extra = bonuses[11]
         ricochet_base = catalog.get("ricochet_sides", {}).get(standard, (base[11], base[11]))
         ricochet_sides = [int((value + ricochet_flat) * (10000 + ricochet_percent) / 10000 + ricochet_extra)
@@ -1398,6 +1530,8 @@ class DepotPartsState:
                       21: radius, 22: move_spread, 23: rotate_spread, 24: fire_spread,
                       26: ring_speed, 35: round(ring_scale * 10000),
                       36: round(view_distance * 100)}
+        if gun_control is not None:
+            properties[25] = expansion_speed
         aim_seconds = move_ring * radius / ring_speed
         flame = catalog.get("flamethrowers", {}).get(standard)
         if flame:
@@ -1421,6 +1555,26 @@ class DepotPartsState:
             "magazine": magazine,
             "artillery": artillery / 100,
         }
+
+    def random_bot_paint(self):
+        if self.paint_catalog and random.randrange(5) == 0:
+            return int(random.choice(tuple(self.paint_catalog)))
+        return 0
+
+    def encounter_bot_loadout(self, tier, name, hulls):
+        tanks = self.battle_catalog["tanks"]
+        choices = [str(index) for index in ENCOUNTER_RESEARCH_IDS
+                   if str(index) in tanks and tanks[str(index)][1] == tier
+                   and str(tanks[str(index)][0]) in hulls]
+        if not choices:
+            raise ValueError(f"No research-tree battle model for tier {tier}")
+        # The baseline represents technology level 1 with no technology bonuses.
+        result = self.calculate_battle_loadout(random.choice(choices), 0, (), {}, {})
+        result["prop"][18] = ENCOUNTER_SPEEDS[result["type"]] * 1000
+        rank = self.military_profile()[0]
+        result.update(name=name, stars=0, slots=0, paint=0, vip=0,
+                      rank_level=random.randint(max(1, rank - 2), min(len(RANK_XP), rank + 2)))
+        return result
 
     def bot_battle_loadout(self, tier, name, hulls):
         catalog = self.battle_catalog
@@ -1452,6 +1606,9 @@ class DepotPartsState:
         definitions = self.crew_catalog["members"]
         for role in range(4):
             key = random.choice([key for key, row in definitions.items() if row[0] == role and row[1] >= 3])
+            if int(key) in CREW_INNATE_SKILLS:
+                crew[key] = new_crew_member(int(key), level=80, selected=True)
+                continue
             usable = [skill for skill in definitions[key][3] if f"{skill}/1" in catalog["skills"]]
             skills = [(slot, skill, 1, 0) for slot, skill in enumerate(dict.fromkeys(usable))]
             crew[key] = dict(std=int(key), exp=0, level=80, selected=1, slots=len(skills), skills=skills, advanced=0)
@@ -1459,7 +1616,8 @@ class DepotPartsState:
                                                 dict.fromkeys(range(tank_type * 6, tank_type * 6 + 6), cap))
         player_rank = self.military_profile()[0]
         rank_level = random.randint(max(1, player_rank - 2), min(len(RANK_XP), player_rank + 2))
-        result.update(name=name, stars=10, slots=len(parts), paint=0, vip=0, rank_level=rank_level)
+        result.update(name=name, stars=10, slots=len(parts), paint=self.random_bot_paint(),
+                      vip=0, rank_level=rank_level)
         return result
 
     def part_record(self, key):
@@ -1645,7 +1803,13 @@ class DepotPartsState:
     def send_snapshot_frame(self, packet, send):
         with self.lock:
             kind = tuple(packet[2:4])
-            if packet == self.warehouse and (self.shop_items or self.warehouse_consumed):
+            if kind == (25, 103):
+                # The client only repositions mode cards present in this list.
+                entries = [raw for number, wire, value, raw in protobuf_fields(packet[4:])
+                           if (number, wire) != (1, 2) or required_field(value, 1, 0) != 4]
+                entries.append(pb_bytes(1, pb_uint(1, 4) + pb_uint(2, 0) + pb_uint(3, 24)))
+                send(frame(25, 103, b"".join(entries)))
+            elif packet == self.warehouse and (self.shop_items or self.warehouse_consumed):
                 send(self.warehouse_frame())
             elif packet == self.carried_pack and (self.carried_slots or self.carried_spent):
                 send(self.carried_pack_frame())
@@ -1825,6 +1989,66 @@ class DepotPartsState:
             self.map_rotation = previous
             raise
         return fuel
+
+    def encounter_quota(self):
+        day = datetime.now(SHOP_TIMEZONE).date().isoformat()
+        attempts = self.encounter_attempts
+        if attempts.get("day") != day:
+            attempts = {"day": day, "free": 0, "paid": 0}
+        free_limit = self.vip_level()
+        if attempts["free"] < free_limit:
+            price = 0
+        elif attempts["paid"] < len(ENCOUNTER_PRICES):
+            price = ENCOUNTER_PRICES[attempts["paid"]]
+        else:
+            price = None
+        return attempts, free_limit, price
+
+    def encounter_status(self):
+        attempts, free_limit, price = self.encounter_quota()
+        used = attempts["free"] + attempts["paid"]
+        # The panel compares total uses to field 1 to choose the free label.
+        fields = (free_limit + attempts["paid"], used, free_limit + len(ENCOUNTER_PRICES),
+                  0, price or 0, 0, 1)
+        return frame(75, 1, b"".join(pb_uint(i, value) for i, value in enumerate(fields, 1)))
+
+    def encounter_price(self):
+        _, _, price = self.encounter_quota()
+        if price is None:
+            raise ValueError("今日遭遇战次数已用完")
+        if self.balances[1] < price:
+            raise ValueError(f"钻石不足，本次遭遇战需要{price}钻石")
+        return price
+
+    def use_encounter_attempt(self, expected_price, *, sweep=False, rotation=None):
+        # Under the depot lock. Charge only after validating the battle or sweep.
+        price = self.encounter_price()
+        if price != expected_price:
+            raise ValueError("遭遇战费用已更新，请重新确认")
+        attempts, _, _ = self.encounter_quota()
+        key = "paid" if price else "free"
+        previous = (self.encounter_attempts, self.balances, self.map_rotation, self.research_exp,
+                    self.tasks, self.vip_recharge)
+        coins, diamonds, alloy = self.balances
+        coins += ENCOUNTER_SWEEP_COINS if sweep else 0
+        if coins > 2147483647:
+            raise ValueError("金币已达上限")
+        self.balances = (coins, diamonds - price, alloy)
+        research_awarded = 0
+        if sweep:
+            research_awarded = min(ENCOUNTER_SWEEP_EXP, 2147483647 - self.research_exp)
+            self.research_exp += research_awarded
+            self.credit_task_rank(ENCOUNTER_SWEEP_EXP)
+        self.encounter_attempts = {**attempts, key: attempts[key] + 1}
+        if rotation is not None:
+            self.map_rotation = rotation
+        try:
+            self.save()
+        except (OSError, ValueError):
+            (self.encounter_attempts, self.balances, self.map_rotation, self.research_exp,
+             self.tasks, self.vip_recharge) = previous
+            raise
+        return research_awarded
 
     def roulette_day(self):
         day = (datetime.now(SHOP_TIMEZONE) - timedelta(hours=SHOP_RESET_HOUR)).date().isoformat()
@@ -2086,6 +2310,7 @@ class DepotPartsState:
             descriptions = () if not level else (
                 f"每日金币 {coins}", f"每日VIP炮弹箱 {boxes}",
                 f"每日免费复活 {revives} 次", f"每日{VIP_TARGET_NAMES[ammo]}打靶弹 {shots} 发",
+                f"每日可购买燃油 {FUEL_PURCHASE_LIMIT + level} 次",
                 "每日 06:00 通过邮件发放金币、炮弹箱和打靶弹",
             )
             for description in descriptions:
@@ -2360,13 +2585,18 @@ class DepotPartsState:
                 raise ValueError("part is not available for this tank")
             previous = self.flags[key]
             if previous != equipped:
-                if equipped and sum(flag for (owner, _), flag in self.flags.items()
-                                    if owner == tank) >= self.open_slot_count(tank):
-                    raise ValueError("no available equipment slot")
+                if equipped:
+                    for group in self.exclusive_part_groups(tank):
+                        if part_id in group and any(self.flags.get((tank, other))
+                                                    for other in group if other != part_id):
+                            raise ValueError("请先卸下同类型配件")
+                    if sum(flag for (owner, _), flag in self.flags.items()
+                           if owner == tank) >= self.open_slot_count(tank):
+                        raise ValueError("no available equipment slot")
                 self.flags[key] = equipped
                 try:
                     self.save()
-                except OSError:
+                except (OSError, ValueError):
                     self.flags[key] = previous
                     raise
             send(self.part_frame(key))
@@ -2383,6 +2613,20 @@ class DepotPartsState:
     def task_day(self):
         return (datetime.now(SHOP_TIMEZONE) - timedelta(hours=TASK_RESET_HOUR)).date().isoformat()
 
+    def current_single_battle_kill_tasks(self):
+        claimed = set(self.tasks.get("claimed", ()))
+        return {kind: next((task for task in TASK_GROUPS[kind]
+                            if task[2] == "round_kills" and task[0] not in claimed), None)
+                for kind in (11, 12)}
+
+    def single_battle_kill_progress(self, current_tasks):
+        progress = self.tasks.get("single_battle_kill_progress")
+        if progress is not None:
+            return dict(progress)
+        # Preserve a pre-upgrade record for the current stage only.
+        best = self.tasks.get("lifetime", {}).get("round_kills", 0)
+        return {str(kind): min(best, task[3]) for kind, task in current_tasks.items() if task}
+
     def task_list_frame(self):
         with self.lock:
             day = self.task_day()
@@ -2391,6 +2635,8 @@ class DepotPartsState:
             lifetime = {**self.tasks.get("lifetime", {}), "mvp": self.tasks.get("battle_extras", {}).get("mvp", 0)}
             claimed = self.tasks.get("claimed", [])
             challenges_claimed = self.tasks.get("challenges_claimed", []) if current else []
+            kill_tasks = self.current_single_battle_kill_tasks()
+            kill_progress = self.single_battle_kill_progress(kill_tasks)
             groups = []
             for order, (kind, tasks) in enumerate(TASK_GROUPS.items(), 1):
                 icon = {6: 1, 7: 2, 9: 3}.get(kind, 0)
@@ -2398,6 +2644,14 @@ class DepotPartsState:
                 for item_order, (task_id, title, event, threshold, rewards) in enumerate(tasks, 1):
                     progress = min(threshold, (today if kind in (6, 7) else lifetime).get(event, 0))
                     status = 2
+                    if kind in kill_tasks and event == "round_kills":
+                        active = kill_tasks[kind]
+                        if task_id in claimed:
+                            progress = threshold
+                        elif active and task_id == active[0]:
+                            progress = kill_progress.get(str(kind), 0)
+                        else:
+                            progress, status = 0, 1
                     if progress == threshold:
                         done = challenges_claimed if kind == 7 else claimed
                         status = 5 if kind == 6 or task_id in done else 4
@@ -2411,6 +2665,8 @@ class DepotPartsState:
                             "recruit": "招募乘员{0}次",
                             "mvp": "累计获得{0}次MVP",
                         }[event].format(threshold)
+                    if status == 1 and kind in kill_tasks and event == "round_kills":
+                        description += "（领取前一档单场击杀奖励后开启）"
                     if kind == 6:
                         description += "，完成后自动发奖"
                     elif kind == 7:
@@ -2450,6 +2706,13 @@ class DepotPartsState:
             lifetime = dict(self.tasks.get("lifetime", {}))
             for event, count in events.items():
                 if event == "round_kills":
+                    kill_tasks = self.current_single_battle_kill_tasks()
+                    kill_progress = self.single_battle_kill_progress(kill_tasks)
+                    for kind, task in kill_tasks.items():
+                        if task:
+                            key = str(kind)
+                            kill_progress[key] = min(task[3], max(kill_progress.get(key, 0), count))
+                    self.tasks = {**self.tasks, "single_battle_kill_progress": kill_progress}
                     lifetime[event] = max(count, lifetime.get(event, 0))
                 else:
                     lifetime[event] = lifetime.get(event, 0) + count
@@ -2467,6 +2730,8 @@ class DepotPartsState:
             if MEDAL_BOX in granted:
                 self.grant_daily_medal_box()
             self.apply_task_rewards(granted)
+            if battle is not None:
+                self.research_exp = min(2147483647, self.research_exp + battle_base_experience(events, battle))
             if battle and battle.get("tank"):
                 self.apply_wear(battle["tank"], battle["deaths"])
             self.save()
@@ -2516,11 +2781,19 @@ class DepotPartsState:
             if kind == 7:
                 progress = self.tasks.get("today", {}) if current else {}
                 claimed = claimed if current else []
+            sequential = task is not None and kind in (11, 12) and task[2] == "round_kills"
+            reached = progress.get(task[2], 0) if task else 0
+            if sequential:
+                kill_tasks = self.current_single_battle_kill_tasks()
+                kill_progress = self.single_battle_kill_progress(kill_tasks)
+                reached = kill_progress.get(str(kind), 0) if task == kill_tasks[kind] else 0
             if kind == 6 or task is None:
                 error = "该任务不可手动领取"
             elif task_id in claimed:
                 error = "该任务奖励已经领取"
-            elif progress.get(task[2], 0) < task[3]:
+            elif sequential and task != kill_tasks[kind]:
+                error = "请先领取前一档单场击杀奖励"
+            elif reached < task[3]:
                 error = "任务尚未完成"
             else:
                 previous = self.tasks, self.balances, self.research_exp, self.shop_items, self.vip_recharge
@@ -2535,6 +2808,9 @@ class DepotPartsState:
                         self.shop_items[key] = self.shop_items.get(key, 0) + count
                     warehouse = self.warehouse_frame() if items else None
                     self.tasks = {**self.tasks, claim_key: [*claimed, task_id]}
+                    if sequential:
+                        kill_progress.pop(str(kind), None)
+                        self.tasks["single_battle_kill_progress"] = kill_progress
                     self.save()
                 except (ValueError, OSError):
                     self.tasks, self.balances, self.research_exp, self.shop_items, self.vip_recharge = previous
@@ -2558,18 +2834,50 @@ class DepotPartsState:
         if self.crew is None:
             return
         self.crew["capacity"] = max(CREW_CAPACITY, self.crew["capacity"])
-        for member in self.crew["members"].values():
+        for member_id, member in self.crew["members"].items():
             if member["level"] >= CREW_LEVEL_CAP:
                 member.update(level=CREW_LEVEL_CAP, exp=0)
+            innate = CREW_INNATE_SKILLS.get(member["std"])
+            if innate is None:
+                continue
+            skills = member["skills"]
+            if skills and tuple(skills[0][:2]) == (0, innate) and skills[0][3] == 0:
+                continue
+            # Original slots use index zero for the innate skill and 1–4 for advances.
+            # Keep old skill IDs, levels and any paid wash preview when shifting the slots.
+            pending = self.crew["wash"].get(member_id)
+            shifted = [[slot, skill, level, group]
+                       for slot, (_, skill, level, group) in enumerate(skills, 1)]
+            if pending:
+                old_slot, old_skill, replacement = pending
+                for new_slot, previous in enumerate(skills, 1):
+                    if previous[0] == old_slot and previous[1] == old_skill:
+                        self.crew["wash"][member_id] = [new_slot, old_skill, replacement]
+                        break
+            member["skills"] = [[0, innate, member["level"], 0], *shifted]
+            member["slots"] = len(member["skills"])
+
+    def crew_skill_group(self, skill):
+        _, standard, level, group = skill
+        if not group and standard in CREW_INNATE_SKILLS.values():
+            return self.crew_catalog["skills"].get(str(standard), {}).get(str(level), group)
+        return group
 
     def crew_property(self, member):
         need, experience, cost = self.crew_catalog["properties"][str(self.crew_info(member)[2])][str(member["level"])]
         return (0, experience, cost) if member["level"] >= CREW_LEVEL_CAP else (need, experience, cost)
 
     def reset_crew_day(self):
-        current = (datetime.now(SHOP_TIMEZONE) - timedelta(hours=SHOP_RESET_HOUR)).date().isoformat()
+        now = datetime.now(SHOP_TIMEZONE)
+        current = (now - timedelta(hours=CREW_RESET_HOUR)).date().isoformat()
+        if "wash_used" not in self.crew:
+            # Legacy saves may already have advanced the date at 05:00. Keep
+            # those recruitment counts until the new 06:00 boundary.
+            if now.hour == SHOP_RESET_HOUR and self.crew["day"] == now.date().isoformat():
+                self.crew["day"] = current
+            self.crew["wash_used"] = 0
         if self.crew["day"] != current:
-            self.crew.update(day=current, draws=[0, 0, 0], free=[0, 0, 0])
+            self.crew.update(day=current, draws=[0, 0, 0], free=[0, 0, 0], wash_used=0)
 
     def crew_recruit_status(self, send):
         self.reset_crew_day()
@@ -2660,13 +2968,14 @@ class DepotPartsState:
         if self.medals < medals:
             raise ValueError(f"进阶勋章不足，需要{medals}枚")
         pool = self.crew_info(member)[4][stage]
-        used = {skill[3] for skill in member["skills"]}
+        used = {self.crew_skill_group(skill) for skill in member["skills"]}
+        slot = stage + int(member["std"] in CREW_INNATE_SKILLS)
         level = member["level"]
         choices = []
         for sid in self.crew_catalog["wash_pools"].get(str(pool), ()):
             group = self.crew_catalog["skills"].get(str(sid), {}).get(str(level))
             if group and group not in used:
-                choices.append([stage, sid, level, group])
+                choices.append([slot, sid, level, group])
         if not choices:
             raise ValueError("该成员没有可用的进阶技能")
         self.charge_crew(0, coins)
@@ -2744,8 +3053,7 @@ class DepotPartsState:
         for _ in range(count):
             member_id = "localcrew" + str(self.crew["next"])
             self.crew["next"] += 1
-            added[member_id] = {"std": random.choice(pool), "exp": 0, "level": 1,
-                                "selected": False, "slots": 0, "skills": [], "advanced": 0}
+            added[member_id] = new_crew_member(random.choice(pool))
         members.update(added)
         result = pb_uint(1, kind) + b"".join(pb_bytes(2, member_id) for member_id in added)
         return [frame(40, 1, encode_crew_members(added)), frame(40, 8, result)]
@@ -2771,9 +3079,10 @@ class DepotPartsState:
             raise ValueError("该成员还未解锁洗练")
         info = self.crew_info(member)
         price = info[3][advanced - 1]
-        pool = self.crew_catalog["wash_pools"].get(str(info[4][advanced - 1]), ())
+        pool_stage = index if member["std"] in CREW_INNATE_SKILLS else advanced
+        pool = self.crew_catalog["wash_pools"].get(str(info[4][pool_stage - 1]), ())
         known = {entry[1] for entry in member["skills"]}
-        other_types = {entry[3] for entry in member["skills"] if entry is not skill}
+        other_types = {self.crew_skill_group(entry) for entry in member["skills"] if entry is not skill}
         candidates = []
         for skill_id in pool:
             levels = self.crew_catalog["skills"].get(str(skill_id), {})
@@ -2782,7 +3091,11 @@ class DepotPartsState:
                 candidates.append(skill_id)
         if price < 0 or not candidates:
             raise ValueError("没有可洗练的技能")
+        self.reset_crew_day()
+        if self.crew["wash_used"] >= CREW_WASH_DAILY_LIMIT:
+            raise ValueError("今日成员洗练已达10次，北京时间06:00重置")
         self.charge_crew(1, price)
+        self.crew["wash_used"] += 1
         preview = random.sample(candidates, min(5, len(candidates)))
         new = random.choice(preview)
         self.crew["wash"][member_id] = [index, old, new]
@@ -2876,30 +3189,33 @@ class DepotPartsState:
                 serial = self.crew["next"]
                 while "localcrew" + str(serial) in members:
                     serial += 1
-                added = {"localcrew" + str(serial): {"std": std, "exp": 0, "level": 1,
-                         "selected": False, "slots": 0, "skills": [], "advanced": 0}}
+                added = {"localcrew" + str(serial): new_crew_member(std)}
                 next_crew = {**self.crew, "members": {**members, **added}, "next": serial + 1}
                 crew_packet = frame(40, 1, encode_crew_members(added))
-            inventory = reward != 5 and crew_packet is None
+            inventory = reward not in (5, 7) and crew_packet is None
             before_warehouse = self.warehouse_frame() if inventory else None
-            previous = self.balances, self.shop_bought, self.shop_items, self.crew
+            previous = self.balances, self.shop_bought, self.shop_items, self.crew, self.medals
             self.shop_bought = {**self.shop_bought, key: bought + 1}
             self.crew = next_crew
             if reward == 5:
                 updated[2] += amount
+            elif reward == 7:
+                self.medals += amount
             elif inventory:
                 key = str(reward)
                 self.shop_items = {**self.shop_items, key: self.shop_items.get(key, 0) + amount}
             self.balances = tuple(updated)
             try:
-                if max(updated) > 2147483647:
+                if max(*updated, self.medals) > 2147483647:
                     raise ValueError("余额已达上限")
                 warehouse = self.warehouse_frame() if inventory else None
                 self.save()
             except Exception:
-                self.balances, self.shop_bought, self.shop_items, self.crew = previous
+                self.balances, self.shop_bought, self.shop_items, self.crew, self.medals = previous
                 raise
             self.send_balance_changes(previous[0], send)
+            if reward == 7:
+                send(frame(21, 119, pb_uint(1, self.medals)))
             if warehouse is not None:
                 send_item_pack_changes(before_warehouse, warehouse, send)
             if crew_packet is not None:
@@ -3003,22 +3319,31 @@ class DepotPartsState:
                 for _ in range(count):
                     while "localcrew" + str(serial) in members:
                         serial += 1
-                    added_crew["localcrew" + str(serial)] = {
-                        "std": std, "exp": 0, "level": 1, "selected": False,
-                        "slots": 0, "skills": [], "advanced": 0,
-                    }
+                    added_crew["localcrew" + str(serial)] = new_crew_member(std)
                     serial += 1
                 next_crew = {**self.crew, "members": {**members, **added_crew}, "next": serial}
             elif item in TASK_TANK_ITEMS or item in TASK_LIMITED_TANK_ITEMS:
-                added_tank = TASK_TANK_ITEMS.get(item, TASK_LIMITED_TANK_ITEMS.get(item))
-                if count != 1:
-                    raise ValueError("每次只能兑换一辆坦克")
-                if added_tank in self.owned_tanks.values():
-                    raise ValueError("已拥有该坦克")
-                if added_tank not in self.battle_catalog.get("tanks", {}):
+                tank = TASK_TANK_ITEMS.get(item, TASK_LIMITED_TANK_ITEMS.get(item))
+                model = self.battle_catalog.get("tanks", {}).get(tank)
+                if model is None:
                     raise ValueError("该坦克资料缺失")
+                owned = tank in self.owned_tanks.values()
                 if item in TASK_LIMITED_TANK_ITEMS:
+                    if count != 1 or owned:
+                        raise ValueError("每次只能兑换一辆尚未拥有的限时坦克")
                     expiry = int(time.time()) + 3 * 86400
+                if not owned:
+                    added_tank = tank
+                duplicates = count - int(added_tank is not None)
+                if duplicates:
+                    price = self.special_prices.get(tank, 0)
+                    purchase = SPECIAL_PURCHASE.get(tank)
+                    if price and purchase is not None and purchase[0] == 2:
+                        rewards[5] = price * duplicates
+                    elif price and (item in GOLDEN_TANK_CARDS or purchase is not None and purchase[0] == 1):
+                        rewards[4] = price * duplicates
+                    else:
+                        rewards[4] = TANK_CARD_FALLBACK_DIAMONDS[model[1]] * duplicates
             elif item in TASK_BOX_CHOICES or item in (9010, 9023, 9045):
                 for _ in range(count):
                     if item == 9009:
@@ -3033,12 +3358,12 @@ class DepotPartsState:
                             draw[9043] = 1
                     elif item == 9023:
                         draw = {REFINED_FUEL_ITEM: 1, 1102: 1, 1101: 1}
-                        bonus = random.choice((2040, 2050, 1050, 6007, 2))
-                        draw[bonus] = 10 if bonus == 2 else 1
+                        bonus = random.choice((2040, 2050, 1050, 6007, 4))
+                        draw[bonus] = 10 if bonus == 4 else 1
                     elif item == 9045:
                         draw = {1: 8888}
-                        bonus = random.choice((9009, 9043, 2, 5))
-                        draw[bonus] = {2: 20, 5: 88}.get(bonus, 1)
+                        bonus = random.choice((9009, 9043, 4, 5))
+                        draw[bonus] = {4: 20, 5: 88}.get(bonus, 1)
                     else:
                         draw = {random.choice(TASK_BOX_CHOICES[item]): 1}
                     for reward, amount in draw.items():
@@ -3052,7 +3377,7 @@ class DepotPartsState:
                         self.carried_slots, self.carried_spent, self.medals, self.crew,
                         self.purchased_tanks, self.owned_tanks, self.evolution_levels, self.reward_tank_expires)
             balances = tuple(balance + rewards.get(currency, 0) + (coins if currency == 1 else 0)
-                             for balance, currency in zip(self.balances, (1, 2, 5)))
+                             for balance, currency in zip(self.balances, (1, 4, 5)))
             if max(*balances, self.medals + rewards.get(7, 0)) > 2147483647:
                 raise ValueError("奖励超出余额上限")
             self.balances = balances
@@ -3060,7 +3385,7 @@ class DepotPartsState:
             self.crew = next_crew
             self.shop_items = dict(self.shop_items)
             for reward, amount in rewards.items():
-                if reward in (1, 2, 5, 7):
+                if reward in (1, 4, 5, 7):
                     continue
                 key = str(reward)
                 self.shop_items[key] = self.shop_items.get(key, 0) + amount
@@ -3335,6 +3660,8 @@ class DepotPartsState:
             content["_roulette"] = self.roulette
         if self.map_rotation:
             content["_map_rotation"] = self.map_rotation
+        if self.encounter_attempts:
+            content["_encounter_attempts"] = self.encounter_attempts
         if self.fuel:
             content["_fuel"] = self.fuel
         if self.tasks:
@@ -3346,6 +3673,13 @@ class DepotPartsState:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(pending, self.path)
+
+
+def new_crew_member(standard, level=1, *, selected=False):
+    innate = CREW_INNATE_SKILLS.get(standard)
+    skills = [[0, innate, level, 0]] if innate is not None else []
+    return {"std": standard, "exp": 0, "level": level, "selected": selected,
+            "slots": len(skills), "skills": skills, "advanced": 0}
 
 
 def decode_crew_member(record):
@@ -3820,6 +4154,7 @@ class Conn:
         self.roulette_prizes = None
         self.parts_state = parts_state
         self.match_start = match_start  # (host, port, delay_s)：收到 25/1 后 delay 秒发 25/102
+        self.encounter_offer = None
         self.match_start_done = False   # 一条连接只发一次
         self.match_return_pending = False
         self.pending_durability = None
@@ -3842,9 +4177,14 @@ class Conn:
         self.arena_appear_done = False    # 一条连接只发一次
         self.map_width = 250
         self.map_rule = "capture"
+        self.capture_team_size = 2
         self.map_name = "第一战列"
         self.map_mode = 1
         self.camps = (1, 2)
+        self.player_camp = 1
+        self.bio_hits = {}
+        self.bio_next_shot = {}
+        self.bio_forms = {}
         self.flag_center, self.flag_radius = PRACTICE_CAPTURE_CENTER, PRACTICE_CAPTURE_RADIUS
         self.map_sites = None
         self.drop_pairs = PRACTICE_DROP_PAIRS
@@ -3924,6 +4264,7 @@ class Conn:
         self.flame_last_tick = None
         self.magazine_rounds = 0
         self.magazine_reload_at = None
+        self.magazine_reload_started_at = None
         self.magazine_last_tick = None
         self.camp_t0 = None               # 51/101 发出那一刻，camp_seq 的时基
 
@@ -4028,6 +4369,49 @@ class Conn:
                 if self.connection_closed.wait(30):
                     return
 
+    def send_encounter_status(self):
+        _, _, self.encounter_offer = self.parts_state.encounter_quota()
+        self.send(self.parts_state.encounter_status(), "Encounter quota")
+
+    def request_encounter(self, cmd, body):
+        with self.match_lock, self.parts_state.lock:
+            if cmd == 1:
+                self.send_encounter_status()
+                return
+            try:
+                kind = required_field(body, 2, 0)
+                if kind not in (1, 2):
+                    raise ValueError("无效的遭遇战请求")
+                pending = self.parts_state.fuel_admission
+                if self.match_token is not None or (pending is not None and pending[1] > time.monotonic()):
+                    return
+                price = self.parts_state.encounter_price()
+                if price != self.encounter_offer:
+                    raise ValueError("遭遇战费用已更新，请重新确认")
+                if kind == 2:
+                    previous = self.parts_state.balances
+                    research = self.parts_state.use_encounter_attempt(price, sweep=True)
+                    self.parts_state.send_balance_changes(previous, self.send)
+                    self.send_encounter_status()
+                    rewards = {1: ENCOUNTER_SWEEP_COINS}
+                    if research:
+                        rewards[3] = research
+                    else:
+                        self.parts_state.send_military_profile(self.send)
+                    self.parts_state.send_task_reward(rewards, self.send)
+                    return
+                if self.match_start is None:
+                    raise ValueError("遭遇战暂不可用")
+                tank = required_field(body, 1, 2).decode("utf-8")
+                loadout = self.parts_state.battle_loadout(tank)
+                loadout.update(requested_mode=ENCOUNTER_ENTRY, encounter_price=price)
+                self.match_token = object()
+                threading.Thread(target=self.push_match_start, args=(self.match_token, loadout),
+                                 daemon=True).start()
+            except (OSError, ValueError) as exc:
+                self.send_encounter_status()
+                self.send(pkt_common_message(msg=str(exc)), "Encounter rejected")
+
     def push_match_start(self, token, loadout):
         """收到 25/1 之后 delay 秒发 25/102，告诉客户端战场地址。
 
@@ -4045,7 +4429,7 @@ class Conn:
                     with self.parts_state.lock:
                         self.parts_state.fuel_admission = (self, time.monotonic() + 120, loadout)
                         try:
-                            if loadout is not None:
+                            if loadout is not None and "encounter_price" not in loadout:
                                 # The active matching controls still exist here; they may be inactive after loading the garage.
                                 self.send(pkt_match_cancel_ok(), "Close matching controls before battle")
                             self.send(pkt_match_start(host, port), "MATCHSTART")
@@ -4097,7 +4481,12 @@ class Conn:
                                            vip_level=loadout["vip"], slot_count=loadout["slots"],
                                            stars=loadout["stars"], parts=loadout["parts"]),
                           note="APPEAR with garage loadout")
-                properties = encode_fight_properties(loadout["prop"])
+                if loadout["standard"] == 723 and loadout["flame"]:
+                    # The legacy client's flame collider needs a finite length. Cover the map.
+                    map_reach = (math.ceil(math.hypot(self.map_width, self.map_width)) + 5) * 100
+                    properties = encode_fight_properties({**loadout["prop"], 40: map_reach})
+                else:
+                    properties = encode_fight_properties(loadout["prop"])
                 # SM_ITEM_LIST initializes the normal fire button before the reload property updates it.
                 self.send(frame(56, 1, b"".join(pb_bytes(1, item) for item in loadout["items"])),
                           note="Equipped consumable slots")
@@ -4218,18 +4607,29 @@ class Conn:
                 if self.practice_spawn:
                     if self.arena_loadout is not None:
                         self.send_practice_report()
-                    self.send(pkt_common_countdown(4, "(TIME)", PRACTICE_COUNTDOWN, PRACTICE_COUNTDOWN),
+                    bio = self.map_mode == BIOCHEMICAL_ENTRY
+                    countdown = PRACTICE_COUNTDOWN
+                    self.send(pkt_common_countdown(4, "(TIME)", countdown, countdown),
                               note="Practice pre-battle countdown")
-                    time.sleep(PRACTICE_COUNTDOWN)
+                    time.sleep(countdown)
                     self.send(pkt_common_cancel(4), note="Practice pre-battle countdown finished")
                     for bot in self.practice_bots.values():
                         if bot.camp != 1:
                             self.send_bot_appear(bot)
                     self.update_practice_visibility()
                     self.send(frame(52, 102), note="START_BATTLE after APPEAR and client-ready")
+                    if bio:
+                        if not self.run_biochemical_preparation():
+                            return
+                        with self.practice_hit_lock:
+                            self.transform_biochemical(random.choice([0, *self.practice_bots]), 0, time.monotonic())
+                            self.send_practice_player_damage()
+                            self.update_practice_visibility()
                     self.send(pkt_common_message(5, "战斗开始"), note="Practice battle start announcement")
                     practice_started = True
-                    duration = max(PRACTICE_CAPTURE_MIN_BATTLE_SECONDS, int(t_end - t_start))
+                    duration = (self.bio_duration if bio else ENCOUNTER_BATTLE_SECONDS
+                                if self.map_rule == "encounter" else
+                                max(PRACTICE_CAPTURE_MIN_BATTLE_SECONDS, int(t_end - t_start)))
                     self.practice_duration = duration
                     self.practice_battle_deadline = time.monotonic() + duration
                     self.practice_flag_threshold = random.randint(4, 7) if self.flag_center else None
@@ -4259,10 +4659,6 @@ class Conn:
                             report = self.practice_settlement_frame()
                             with self.parts_state.lock:
                                 self.practice_room.pending_battle_report = report
-                    self.send_practice_summary()
-            if self.practice_spawn and self.arena_loadout is not None:
-                time.sleep(PRACTICE_SUMMARY_SECONDS)
-            with self.practice_hit_lock:
                 self.send(frame(52, 101, b""),
                           note="ARENAGOROOM since_loadbegin=%.2fs" % since)
             self.rec.write(event="note", port=self.port,
@@ -4635,11 +5031,16 @@ class Conn:
             else:
                 self.rec.write(event="slot_purchase", port=self.port, tank=tank,
                                slots=slots, balances=balances)
+        elif (self.port == self.base + 1 and ptype == 75 and cmd in (1, 2)
+              and self.parts_state is not None and self.depot_done):
+            self.request_encounter(cmd, whole[4:])
         elif self.port == self.base + 1 and ptype == 25 and cmd == 1:
             # 25/1 TCM_ROOM_MATCH_ENTER：客户端进了匹配队列，先回 25/100
             # field3 是 TankID（TCM_ROOM_MATCH_ENTER.cs 的 IsRequired 字段），
             # 车库选中哪台车就报哪台的 ID：T2 → "3"，KV1 → "96"。
             tid = parse_match_tank(whole)
+            requested_mode = next((value for key, wire, value, _ in protobuf_fields(whole[4:])
+                                   if (key, wire) == (2, 0)), 0)
             loadout = None
             with self.match_lock:
                 if self.match_token is not None:
@@ -4656,8 +5057,7 @@ class Conn:
                         if self.match_start and self.parts_state.battle_catalog:
                             try:
                                 loadout = self.parts_state.battle_loadout(tid)
-                                loadout["requested_mode"] = next((v for k,w,v,_ in protobuf_fields(whole[4:])
-                                                                  if k == 2 and w == 0), 0)
+                                loadout["requested_mode"] = requested_mode
                             except ValueError as exc:
                                 self.send(pkt_match_cancel_ok(), "invalid loadout")
                                 self.send(pkt_common_message(msg=str(exc)))
@@ -4715,18 +5115,29 @@ class Conn:
                                     self.rec.write(event="practice_setup_error", message=str(exc))
                                     self.send(pkt_arena_loginfail("本地战斗配置未就绪"), "practice setup rejected")
                                     return
+                            encounter_entry = "encounter_price" in self.arena_loadout
+                            balances = self.parts_state.balances
                             try:
-                                fuel = self.parts_state.use_battle_fuel(rotation if self.practice_spawn else None)
+                                if encounter_entry:
+                                    self.parts_state.use_encounter_attempt(
+                                        self.arena_loadout["encounter_price"],
+                                        rotation=rotation if self.practice_spawn else None)
+                                else:
+                                    fuel = self.parts_state.use_battle_fuel(rotation if self.practice_spawn else None)
                             except (OSError, ValueError) as exc:
-                                self.send(pkt_arena_loginfail(str(exc)), "fuel rejected")
+                                self.send(pkt_arena_loginfail(str(exc)), "battle admission rejected")
                                 return
                             room = admission[0]
                             self.practice_room = room
                             room.match_start_done = True
                             room.match_return_pending = True
                             try:
-                                self.parts_state.fuel_status(fuel, room.send)
-                                room.send(frame(21, 106, pb_uint(1, fuel["amount"])), "battle fuel")
+                                if encounter_entry:
+                                    self.parts_state.send_balance_changes(balances, room.send)
+                                    room.send_encounter_status()
+                                else:
+                                    self.parts_state.fuel_status(fuel, room.send)
+                                    room.send(frame(21, 106, pb_uint(1, fuel["amount"])), "battle fuel")
                             except OSError:
                                 pass
                 loadout = self.arena_loadout
@@ -4744,7 +5155,8 @@ class Conn:
                                                       camp=bot.camp, tank_shape_id=data["shape"],
                                                       std_tank_id=data["standard"], level=data["rank_level"],
                                                       evolution_level=data["evolution"]))
-                sky = random.choice(PRACTICE_SKIES) if loadout and mapid == 52 else 0
+                skies = PRACTICE_SKIES_BY_MAP.get(mapid) if loadout else None
+                sky = random.choice(skies) if skies else 0
                 self.rec.write(event="practice_weather", mapid=mapid, sky=sky)
                 self.send(pkt_arena_load_begin(mapid, sky=sky, map_name=self.map_name, map_mode=self.map_mode,
                                                battle_type=int(not (loadout and self.practice_capture) or self.map_rule == "encounter"),
@@ -4790,13 +5202,23 @@ class Conn:
             self.use_practice_tool(whole[4:])
         elif self.port == self.base + 2 and (ptype, cmd) == (52, 40) and self.practice_spawn:
             self.claim_practice_drop(whole[4:])
+        elif self.port == self.base + 2 and (ptype, cmd) == (52, 70) and self.map_mode == BIOCHEMICAL_ENTRY:
+            self.purchase_biochemical_upgrade(whole[4:])
         elif self.port == self.base + 2 and (ptype, cmd) == (52, 71) and self.practice_spawn:
             self.request_practice_commander_skill(whole[4:])
 
     def practice_player_can_fire(self, now):
-        return bool(self.practice_player_hp and
-                    all(self.practice_player_damage.get(effect, 0) <= now for effect in (2, 8)) and
-                    self.practice_player_effects.get(1020, 0) <= now)
+        return bool(self.practice_player_hp
+                    and (self.map_mode != BIOCHEMICAL_ENTRY or self.bio_forms)
+                    and self.practice_player_effects.get(SILENCE_SHELL_ITEM, 0) <= now)
+
+    def practice_gunner_injured(self, index, now):
+        injuries = self.practice_effects(index) if index else self.practice_player_damage
+        return injuries.get(8, 0) > now
+
+    def practice_barrel_damaged(self, index, now):
+        injuries = self.practice_effects(index) if index else self.practice_player_damage
+        return injuries.get(2, 0) > now
 
     def handle_arena_shot(self, body):
         if self.arena_loadout is None:
@@ -4807,9 +5229,20 @@ class Conn:
             fire_type = required_field(body, 6, 0)
             target = required_field(body, 2, 0)
             position = required_field(body, 3, 2)
+            if self.player_camp == 2:
+                with self.practice_hit_lock:
+                    now = time.monotonic()
+                    if (not self.arena_active.is_set() or standard not in (0, BIO_AMMO)
+                            or not self.practice_player_can_fire(now) or not self.reserve_biochemical_shot(0, now)):
+                        return
+                    self.practice_shots += 1
+                    self.practice_pending_hit = None
+                    if target in self.practice_bots and self.practice_camp(target) == 1:
+                        self.practice_pending_hit = (standard, position, target)
+                return
             if self.arena_loadout["artillery"] and fire_type == 3:
                 bot = self.practice_bots.get(target)
-                if bot and bot.camp != 1:
+                if bot and bot.camp != self.player_camp:
                     # Tank impacts arrive as 52/10 + 52/11, with no separate launch packet.
                     self.practice_pending_artillery_hit = ((target, tick, standard, position)
                         if self.practice_player_can_fire(time.monotonic()) else None)
@@ -4819,7 +5252,8 @@ class Conn:
                 return
             self.practice_pending_hit = None
             self.practice_pending_flame_hit = None
-            if not self.practice_player_can_fire(time.monotonic()):
+            magazine_shot = not standard and self.arena_loadout["magazine"]
+            if not magazine_shot and not self.practice_player_can_fire(time.monotonic()):
                 return
             is_flame = not standard and self.arena_loadout["flame"] is not None
             if not standard and (is_flame or fire_type == FLAMETHROWER_FIRE_TYPE):
@@ -4833,14 +5267,17 @@ class Conn:
                         self.practice_pending_flame_hit = (position, targets)
                 self.break_practice_player_stealth()
                 return
-            elif not standard and self.arena_loadout["magazine"]:
+            elif magazine_shot:
                 with self.practice_hit_lock:
-                    if not self.arena_active.is_set() or not self.spend_magazine_round(tick, time.monotonic()):
+                    if not self.arena_active.is_set():
+                        return
+                    if not self.spend_magazine_round(tick, time.monotonic()):
+                        self.send_magazine_count("resync")
                         return
             hit = None
             bot = self.practice_bots.get(target)
             # Spotting distance is not a projectile range. Unity already raycast the shot.
-            if bot and bot.camp != 1 and bot.hp:
+            if bot and bot.camp != self.player_camp and bot.hp:
                 yaw = struct.unpack("<f", required_field(body, 4, 5))[0]
                 if math.isfinite(yaw):
                     hit = standard, position, target
@@ -4939,7 +5376,7 @@ class Conn:
             return
         with self.practice_hit_lock:
             now = time.monotonic()
-            if (not self.arena_active.is_set() or not self.practice_player_hp
+            if (not self.arena_active.is_set() or not self.practice_player_hp or self.player_camp == 2
                     or now < self.practice_tool_ready_at.get(standard, 0)
                     or now - self.last_tool_use < 2
                     or (standard != REPAIR_KIT_ITEM and self.practice_player_can_fire(now)
@@ -5054,29 +5491,52 @@ class Conn:
             return False
         if self.magazine_last_tick is not None:
             elapsed_ms = (tick - self.magazine_last_tick) & 0xffffffff
-            minimum_ms = max(1, self.arena_loadout["prop"][2] - FIRE_TICK_TOLERANCE_MS)
-            if not minimum_ms <= elapsed_ms < 0x80000000:
+            # The client applies the short cooldown. Count each new launch once.
+            if not 0 < elapsed_ms < 0x80000000:
                 return False
         self.magazine_last_tick = tick
         self.magazine_rounds -= 1
         if self.magazine_rounds == 0:
+            self.magazine_reload_started_at = now
             self.magazine_reload_at = now + self.practice_property(0, 38, now) / 1000
         self.send_magazine_count("spent")
+        if self.magazine_rounds == 0:
+            self.send_magazine_reload_timing(now)
         return True
 
+    def sync_magazine_reload(self, now):
+        if self.magazine_reload_at is None or now >= self.magazine_reload_at:
+            return
+        old_duration = self.magazine_reload_at - self.magazine_reload_started_at
+        duration = self.practice_property(0, 38, now) / 1000
+        if old_duration <= 0 or math.isclose(old_duration, duration, abs_tol=1e-6):
+            return
+        remaining = (self.magazine_reload_at - now) * duration / old_duration
+        self.magazine_reload_at = now + remaining
+        self.magazine_reload_started_at = self.magazine_reload_at - duration
+        self.send_magazine_reload_timing(now)
+
     def finish_magazine_reload(self, now):
+        self.sync_magazine_reload(now)
         if (self.magazine_reload_at is None or now < self.magazine_reload_at
                 or not self.practice_player_hp):
             return
         self.magazine_rounds = self.arena_loadout["magazine"][0]
         self.magazine_reload_at = None
-        self.magazine_last_tick = None
+        self.magazine_reload_started_at = None
         self.send_magazine_count("reloaded")
 
     def send_magazine_count(self, reason):
         # A count of zero triggers the native whole-clip cooldown display.
         self.send(frame(52, 133, pb_uint(1, self.magazine_rounds)), note=f"Magazine {reason}")
         self.rec.write(event="magazine_count", port=self.port, rounds=self.magazine_rounds, reason=reason)
+
+    def send_magazine_reload_timing(self, now):
+        # Offline display properties. The next positive count still ends the reload.
+        remaining = max(0, round((self.magazine_reload_at - now) * 1000))
+        total = max(1, remaining, round((self.magazine_reload_at - self.magazine_reload_started_at) * 1000))
+        self.send(frame(53, 2, encode_fight_properties({1000: remaining, 1001: total})),
+                  note="Magazine reload timing")
 
     def handle_practice_hit(self, body):
         pending, self.practice_pending_hit = self.practice_pending_hit, None
@@ -5114,7 +5574,13 @@ class Conn:
         with self.practice_hit_lock:
             bot = self.practice_bots[target]
             if (not self.arena_active.is_set() or not bot.hp or not self.practice_player_hp
-                    or ammo not in PRACTICE_AMMO_TYPES):
+                    or bot.camp == self.player_camp):
+                return
+            if self.player_camp == 2:
+                if self.apply_biochemical_contact(0, target, time.monotonic(), shot_reserved=True):
+                    self.practice_hits += 1
+                return
+            if ammo not in PRACTICE_AMMO_TYPES:
                 return
             # SimpleBullet.Fire sends hitInfo.point + direction, not the surface
             # itself. Trust the matched ATTACK/ATTACKOK pair and its HitTankPart.
@@ -5124,16 +5590,22 @@ class Conn:
             self.practice_hits += 1
             self.resolve_practice_shell(0, target, plate, ammo, time.monotonic())
 
+    @staticmethod
+    def flame_attack_reach(loadout):
+        if loadout["standard"] == 723:  # Steel Flamethrower Diaochan
+            return math.inf
+        return loadout["prop"][40] / 100
+
     def resolve_player_flame(self, targets):
         with self.practice_hit_lock:
             if not self.arena_active.is_set() or not self.practice_player_hp:
                 return
-            reach = self.arena_loadout["prop"][40] / 100
+            reach = self.flame_attack_reach(self.arena_loadout)
             now = time.monotonic()
             counted = False
             for target in dict.fromkeys(targets):
                 bot = self.practice_bots.get(target)
-                if not bot or bot.camp == 1 or not bot.hp or planar_distance(self.practice_player_position, bot.position) > reach:
+                if not bot or bot.camp == self.player_camp or not bot.hp or planar_distance(self.practice_player_position, bot.position) > reach:
                     continue
                 approach = abs(angle_delta(bot.yaw, angle_to(bot.position, self.practice_player_position)))
                 plate = 0 if approach <= 45 else 2 if approach >= 135 else 1
@@ -5146,8 +5618,13 @@ class Conn:
         scene, rule, data = select_match(sequence, self.arena_loadout.get("requested_mode"), self.arena[1])
         self.arena = (self.arena[0], scene, *self.arena[2:])
         self.map_rule, self.map_name = rule, data["name"]
-        self.map_mode = 5 if rule == "three" else 1
-        self.rec.write(event="practice_map", scene=scene, rule=rule, sequence=sequence)
+        self.capture_team_size = data.get("team_size", 2)
+        self.map_mode = {"three": 5, "biochemical": BIOCHEMICAL_ENTRY}.get(rule, 1)
+        if self.map_mode == BIOCHEMICAL_ENTRY:
+            self.flag_center = None
+            self.bio_duration = data["battle_seconds"]
+        self.rec.write(event="practice_map", scene=scene, rule=rule, sequence=sequence,
+                       team_size=self.capture_team_size if rule == "capture" else None)
         if scene == 52:
             return
         geo = self.practice_geometry = terrain(scene)
@@ -5172,26 +5649,45 @@ class Conn:
         self.practice_target_position = self.map_sites[1][0]
         self.practice_spawn_yaw = self.practice_player_yaw = practice_spawn_yaw(self.practice_spawn, geo.width)
         self.map_patrol = tuple(geo.point(*p) for p in data["patrol"])
+        if rule == "encounter":
+            flag = data.get("flag")
+            self.encounter_patrol_center = (tuple(flag[:2]) if flag else
+                tuple(sum(point[axis] for point in self.map_patrol) / len(self.map_patrol)
+                      for axis in (0, 2)))
         self.drop_pairs = data["drops"]
 
     def setup_practice_bots(self):
         if self.practice_geometry is None:
-            self.practice_geometry = map052_geometry()
+            self.practice_geometry = map052_geometry(biochemical=self.map_mode == BIOCHEMICAL_ENTRY)
         tier = self.parts_state.battle_catalog["tanks"][str(self.arena_loadout["standard"])][1]
         if tier != self.arena_loadout["tier"]:
             raise ValueError("Inconsistent garage tier")
+        if self.map_rule == "encounter":
+            self.setup_encounter_bots(tier)
+            return
+        if self.map_mode == BIOCHEMICAL_ENTRY:
+            self.setup_biochemical_bots(tier)
+            return
         first_enemy_lane = random.randrange(2)
         roster = [(1, 2, "敌方一号"), (2, 2, "敌方二号"), (3, 1, "友方一号")]
         if self.map_rule == "three":
             roster.extend([(4, 3, "第三方一号"), (5, 3, "第三方二号")])
+        elif self.map_rule == "capture":
+            numbers = "一二三四五六七"
+            for number in range(3, self.capture_team_size + 1):
+                roster.append((len(roster) + 1, 2, f"敌方{numbers[number - 1]}号"))
+                roster.append((len(roster) + 1, 1, f"友方{numbers[number - 2]}号"))
         for index, camp, name in roster:
             loadout = self.parts_state.bot_battle_loadout(self.arena_loadout["tier"], name,
                                                           self.practice_geometry.hulls)
             if loadout["tier"] != tier:
                 raise ValueError("Mixed-tier match")
             anchor = self.practice_spawn if camp == 1 else self.practice_target_position
-            spawn = (self.map_sites[camp-1][int(index in (2,3,5))] if self.map_sites else
-                     self.bot_spawn_near(anchor, 0 if index == 1 else (-1 if index == 2 else 1)))
+            if self.map_rule == "capture" and index >= 4:
+                spawn = self.capture_extra_spawn(anchor)
+            else:
+                spawn = (self.map_sites[camp-1][int(index in (2,3,5))] if self.map_sites else
+                         self.bot_spawn_near(anchor, 0 if index == 1 else (-1 if index == 2 else 1)))
             opposing_type = self.arena_loadout["type"] if camp != 1 else self.practice_bots[1].loadout["type"]
             carried = [random.choice((1010, 1020, 1030)), random.choice((2050, 2090))]
             pool = [1010, 1020, 1030, 3000]
@@ -5201,6 +5697,8 @@ class Conn:
                 pool += [2000, 2040]
             inventory = dict.fromkeys(carried + random.sample([item for item in pool if item not in carried],
                                                               4 - len(carried)), 2)
+            if 1010 in inventory and random.randrange(2) == 0:
+                del inventory[1010]
             yaw = practice_spawn_yaw(spawn, self.map_width)
             bot = self.practice_bots[index] = PracticeBot(index, camp, loadout, spawn, yaw, yaw, inventory)
             lane = (first_enemy_lane + index - 1) % 2 if camp != 1 else random.randrange(2)
@@ -5208,6 +5706,411 @@ class Conn:
             self.rec.write(event="practice_bot_loadout", index=index, camp=camp, tank=loadout["standard"],
                            rank=loadout["evolution"], hp=loadout["prop"][0], parts=loadout["parts"],
                            inventory=inventory, spawn=spawn)
+
+    def setup_biochemical_bots(self, tier):
+        anchor = self.practice_spawn
+        occupied = [anchor]
+        offsets = sorted(((dx, dz) for dx in range(-24, 25, 6) for dz in range(-24, 25, 6)),
+                         key=lambda pair: pair[0] ** 2 + pair[1] ** 2)
+        for dx, dz in offsets:
+            spawn = (anchor[0] + dx, anchor[1], anchor[2] + dz)
+            if (any(planar_distance(spawn, other) < 8 for other in occupied)
+                    or not self.practice_geometry.clear_path(anchor, spawn, 2.5)):
+                continue
+            occupied.append(spawn)
+            index = len(occupied) - 1
+            loadout = self.parts_state.encounter_bot_loadout(tier, f"联邦{index}号", self.practice_geometry.hulls)
+            loadout["paint"] = self.parts_state.random_bot_paint()
+            yaw = practice_spawn_yaw(spawn)
+            bot = PracticeBot(index, 1, loadout, spawn, yaw, yaw, {})
+            self.practice_bots[index] = bot
+            self.set_practice_bot_route(bot, index % 2)
+            if index == BIO_BOT_COUNT:
+                self.bio_spread_targets = self.biochemical_spread_targets()
+                return
+        raise ValueError("052 lacks clear biochemical spawn positions")
+
+    def biochemical_spread_targets(self):
+        geo = self.practice_geometry
+        center = (self.map_width / 2, self.practice_spawn[1], self.map_width / 2)
+        inward = angle_to(self.practice_spawn, center)
+        targets = {}
+        for bot, offset in zip(self.practice_bots.values(), (-85, 85, -45, 45, 0)):
+            heading = inward + offset
+            clearance = max(1.2, self.practice_hull(bot.index)[1][0])
+            for adjustment in (0, -15, 15, -30, 30, -45, 45):
+                angle = math.radians(heading + adjustment)
+                for distance in (56, 44, 32, 20):
+                    goal = (bot.position[0] + math.sin(angle) * distance, bot.position[1],
+                            bot.position[2] + math.cos(angle) * distance)
+                    if (all(3 <= coordinate <= self.map_width - 4 for coordinate in (goal[0], goal[2]))
+                            and all(planar_distance(goal, other) >= 16 for other in targets.values())
+                            and geo.clear_path(bot.position, goal, clearance)):
+                        targets[bot.index] = goal
+                        break
+                if bot.index in targets:
+                    break
+            if bot.index not in targets:
+                # An obstructed sector can still use an existing routed patrol waypoint.
+                goals = sorted(bot.roam_patrol, key=lambda point: (
+                    -min((planar_distance(point, other) for other in targets.values()), default=0),
+                    abs(angle_delta(heading, angle_to(bot.position, point)))))
+                targets[bot.index] = next(
+                    (point for point in goals if geo.route(bot.position, point, clearance)), bot.position)
+        return targets
+
+    def biochemical_alive(self):
+        counts = [0, 0]
+        for _, camp, _, _ in self.practice_units():
+            counts[camp - 1] += 1
+        return tuple(counts)
+
+    def send_biochemical_counts(self):
+        for camp, count in enumerate(self.biochemical_alive(), 1):
+            self.send(frame(57, 1, pb_uint(1, camp) + encode_report_fields({3: count})),
+                      note="Biochemical surviving tanks")
+
+    def send_biochemical_upgrade(self):
+        stage = self.bio_forms[0]
+        if stage == len(BIO_UPGRADE_PRICES):
+            return
+        item = (pb_uint(1, stage + 1) + pb_bytes(2, f"生化升级 {'ⅡⅢ'[stage]}")
+                + pb_uint(3, 33) + pb_uint(4, 2) + pb_uint(5, BIO_UPGRADE_PRICES[stage]))
+        self.send(frame(52, 2, pb_bytes(1, item)), note="Biochemical upgrade offer")
+
+    def biochemical_loadout(self, index, stage):
+        previous = self.practice_stats(index)
+        standard = str(500 + (previous["tier"] - 1) * 3 + stage)
+        mutated = self.parts_state.calculate_battle_loadout(standard, 0, (), {}, {})
+        if str(mutated["shape"]) not in self.practice_geometry.hulls:
+            raise ValueError("缺少生化车型")
+        # Use the mutation form's configured shot interval and stats.
+        mutated["prop"][40] = BIO_REACH * 100
+        for key in ("name", "rank_level", "vip", "tank_id", "requested_mode"):
+            if key in previous:
+                mutated[key] = previous[key]
+        mutated.update(type=0, paint=0, slots=0, stars=0, items=())
+        return mutated
+
+    def clear_biochemical_infection(self, target):
+        self.bio_hits.pop(target, None)
+        for buff in BIO_INFECTION_BUFFS:
+            if target:
+                self.clear_bot_visual(self.practice_bots[target], buff)
+            else:
+                self.clear_practice_hero_buff(buff)
+
+    def transform_biochemical(self, index, stage, now, *, loadout=None):
+        before = self.practice_stats(index)
+        loadout = loadout or self.biochemical_loadout(index, stage)
+        health = loadout["prop"][0]
+        if stage:
+            health = max(1, round(health * self.practice_health(index) / before["prop"][0]))
+        self.bio_forms[index] = stage
+        self.clear_biochemical_infection(index)
+        self.bio_next_shot.setdefault(index, now)
+        self.practice_burns = [row for row in self.practice_burns if index not in row[:2]]
+        self.practice_projectiles = [row for row in self.practice_projectiles if row[0] != index]
+        self.practice_crew_heals = [row for row in self.practice_crew_heals if row[1] != index]
+        self.extinguish_practice_engine_fire(index)
+        for group in tuple(self.practice_crew_effects.get(index, {})):
+            self.remove_practice_crew_effect(index, group, now, sync=False)
+        if index:
+            bot = self.practice_bots[index]
+            self.stop_practice_bot_flame(bot, now)
+            bot.loadout = loadout
+            bot.camp = 2
+            bot.effects.clear()
+            bot.path.clear()
+            bot.navigation_goal = bot.aim_target = bot.combat_target = bot.cover_plan = None
+            bot.retreat_target = bot.flank_target = bot.flag_role = None
+            bot.velocity = bot.replan_at = 0
+            bot.turret_command = None
+        else:
+            self.arena_loadout = loadout
+            self.player_camp = 2
+            self.practice_player_effects.clear()
+            self.practice_player_damage.clear()
+            for buff in tuple(self.practice_hero_buffs):
+                self.clear_practice_hero_buff(buff)
+            self.practice_pending_hit = self.practice_pending_flame_hit = self.practice_pending_artillery_hit = None
+            self.practice_repair_started = None
+            self.send(frame(56, 1), note="Disable carried items after conversion")
+            self.send(frame(52, 3), note="Disable active crew button after conversion")
+            self.send_biochemical_upgrade()
+
+        self.practice_last_spotted.clear()
+        command = 0 if not stage or stage < len(BIO_UPGRADE_PRICES) else 1
+        body = (pb_bytes(1, f"practice-{self.camp_t0}") + pb_uint(2, index) + pb_uint(3, 2)
+                + pb_uint(4, loadout["shape"]) + pb_uint(5, loadout["standard"]))
+        # Upgrade completion hides the panel. While another tier is available,
+        # the transformation event repopulates the existing choice panel.
+        if command == 1:
+            body += pb_uint(6, 0)
+        self.send(frame(52, command, body), note="Biochemical model change")
+        player_id = self.practice_bots[index].player_id if index else PRACTICE_PLAYER_ID
+        players = [(0, PRACTICE_PLAYER_ID, self.player_camp)]
+        players.extend((bot.index, bot.player_id, bot.camp) for bot in self.practice_bots.values())
+        camps = b"".join(pb_bytes(1, pb_uint(1, idx) + pb_bytes(2, identifier)
+                                   + pb_uint(3, camp) + pb_uint(4, int(idx in self.bio_forms)) + pb_uint(5, 0))
+                        for idx, identifier, camp in players)
+        self.send(frame(57, 4, camps), note="Biochemical camp change")
+        if index == 0:
+            self.send(frame(53, 1, encode_fight_properties(loadout["prop"])), note="Biochemical combat properties")
+        else:
+            props = pb_uint(1, index) + encode_fight_properties(loadout["prop"], field=2)
+            self.send(frame(53, 3, props), note="Biochemical remote combat properties")
+        self.practice_set_health(index, health)
+        if index == 0:
+            self.send_practice_player_damage(now)
+        self.update_practice_report(player_id, {0: loadout["standard"]})
+        self.send_biochemical_counts()
+
+    def reserve_biochemical_shot(self, source, now):
+        if now < self.bio_next_shot.get(source, 0):
+            return False
+        interval = self.practice_property(source, 2, now) / 1000
+        self.bio_next_shot[source] = now + interval
+        return True
+
+    def apply_biochemical_contact(self, source, target, now, *, shot_reserved=False):
+        if (source not in self.bio_forms or self.practice_camp(target) != 1
+                or not self.practice_health(source) or not self.practice_health(target)):
+            return False
+        units = {index: position for index, _, position, _ in self.practice_units()}
+        start, end = units[source], units[target]
+        if planar_distance(start, end) > BIO_REACH or not self.practice_geometry.clear_path(start, end):
+            return False
+        before, expires, last_hit = self.bio_hits.get(target, (0, 0, -math.inf))
+        if now - last_hit < BIO_TARGET_PULSE_SECONDS:
+            return False
+        if not shot_reserved and not self.reserve_biochemical_shot(source, now):
+            return False
+        heavy = len(BIO_INFECTION_BUFFS)
+        if before == heavy:
+            self.transform_biochemical(target, 0, now)
+            self.rec.write(event="biochemical_infection", source=source, target=target, converted=True)
+            return True
+
+        progress = before if now < expires else 0
+        count = min(heavy, progress + BIO_INFECTION_STEPS[self.bio_forms[source]])
+        self.clear_biochemical_infection(target)
+        if count == heavy:
+            deadline = self.practice_battle_deadline or now + self.bio_duration
+            self.bio_hits[target] = (count, math.inf, now)
+            duration = max(1, deadline - now)
+        else:
+            duration = BIO_CONTACT_SECONDS
+            self.bio_hits[target] = (count, now + duration, now)
+        self.practice_set_effect(target, BIO_INFECTION_BUFFS[count - 1], source, duration, now)
+        self.rec.write(event="biochemical_infection", source=source, target=target, stack=count)
+        if count == heavy and target == 0:
+            self.send(pkt_common_timing(5, "重度感染，再被命中就会变异", 3),
+                      note="Biochemical heavy infection")
+        return True
+
+    def tick_biochemical_infection(self, now):
+        for target, (_, deadline, _) in tuple(self.bio_hits.items()):
+            if now >= deadline:
+                self.clear_biochemical_infection(target)
+
+    def run_biochemical_preparation(self):
+        self.send_practice_player_damage()  # Movement is enabled by START_BATTLE. Weapons stay locked here.
+        self.send(pkt_common_timing(5, "自由活动 10 秒，暂时不能攻击", BIO_FREE_MOVEMENT_SECONDS),
+                  note="Biochemical free movement")
+        self.send(pkt_common_timing(13, "", BIO_FREE_MOVEMENT_SECONDS), note="Biochemical infection countdown")
+        previous = time.monotonic()
+        deadline = previous + BIO_FREE_MOVEMENT_SECONDS
+        while not self.connection_closed.is_set():
+            now = time.monotonic()
+            if now >= deadline:
+                return True
+            with self.practice_hit_lock:
+                elapsed = min(0.25, now - previous)
+                for bot in self.practice_bots.values():
+                    self.move_practice_bot(bot, None, now, elapsed, bot.yaw,
+                                           search_goal=self.bio_spread_targets[bot.index])
+            previous = now
+            self.connection_closed.wait(timeout=min(0.10, deadline - now))
+        return False
+
+    def biochemical_escape_goal(self, bot, enemies):
+        geo = self.practice_geometry
+        here = bot.position
+        clearance = max(1.2, self.practice_hull(bot.index)[1][0])
+        away = (angle_to(enemies[0][2], here) + (180 if enemies[0][0] < .1 else 0)) % 360
+        companions = [other.navigation_goal or other.position for other in self.practice_bots.values()
+                      if other.hp and other.camp == 1 and other.index != bot.index]
+        candidates = []
+        offsets = (0, 30, -30, 60, -60, 90, -90, 135, -135, 180)
+        if bot.index % 2:
+            offsets = tuple(-angle for angle in offsets)
+        for offset in offsets:
+            heading = math.radians(away + offset)
+            for distance in (18, 32, 48):
+                goal = (here[0] + math.sin(heading) * distance, here[1], here[2] + math.cos(heading) * distance)
+                if (not all(3 <= coordinate <= self.map_width - 4 for coordinate in (goal[0], goal[2]))
+                        or not geo.clear_path(goal, goal, clearance)):
+                    continue
+                midpoint = tuple((a + b) / 2 for a, b in zip(here, goal))
+                room = min(planar_distance(goal, enemy[2]) for enemy in enemies)
+                approach = min(planar_distance(midpoint, enemy[2]) for enemy in enemies)
+                separation = min((planar_distance(goal, other) for other in companions), default=24)
+                score = room + 0.4 * min(24, separation) + 0.2 * approach
+                candidates.append((score, approach, room, goal))
+        candidates.sort(key=lambda entry: entry[0], reverse=True)
+        for _, approach, room, goal in candidates:
+            if room > enemies[0][0] and approach >= enemies[0][0] - 2 and geo.clear_path(here, goal, clearance):
+                return goal
+        # When boxed in, look for a navigable way out without taking a first
+        # step materially closer to the closest infected tank.
+        for _, _, _, goal in candidates[:5]:
+            path = geo.route(here, goal, clearance)
+            step = next((point for point in path or () if planar_distance(here, point) > 1.5), None)
+            if step and min(planar_distance(step, enemy[2]) for enemy in enemies) >= enemies[0][0] - 2:
+                return goal
+        return here
+
+    def tick_biochemical_federal(self, bot, now, elapsed):
+        bot.blind_wandering = 1010 in bot.effects
+        enemies = []
+        if not bot.blind_wandering:
+            observers = tuple(self.practice_spotters(1))
+            enemies = sorted((planar_distance(bot.position, position), index, position, yaw)
+                             for index, camp, position, yaw in self.practice_units() if camp == 2
+                             and any(self.practice_can_spot(observer, sight, index, position)
+                                     for observer, sight in observers))
+        if not enemies:
+            goal = bot.navigation_goal if bot.combat_target is not None or bot.path else None
+            bot.combat_target = None
+            self.move_practice_bot(bot, None, now, elapsed, bot.yaw, search_goal=goal)
+            self.turn_bot_turret(bot, bot.yaw, now, elapsed)
+            return
+
+        goal = bot.navigation_goal
+        # Retreat as soon as an infected tank is spotted, even at cannon range.
+        # If pinned at the map edge, poll for a new route while keeping the gun trained.
+        if (goal is None or now >= bot.replan_at or bot.combat_target is None
+                or (bot.path and min(planar_distance(goal, enemy[2]) for enemy in enemies) <= enemies[0][0])):
+            goal = self.biochemical_escape_goal(bot, enemies)
+        self.move_practice_bot(bot, None, now, elapsed, bot.yaw, search_goal=goal)
+        attackable = [enemy for enemy in enemies if self.can_attack_practice_enemy(bot, enemy, now)]
+        target = min(attackable or enemies)
+        bot.combat_target = target[1]
+        self.aim_and_fire_practice_bot(bot, target, now, elapsed, allow_fire=bool(attackable))
+
+
+    def tick_biochemical_bot(self, bot, now, elapsed):
+        opponents = [(planar_distance(bot.position, position), index, position, yaw)
+                     for index, camp, position, yaw in self.practice_units() if camp == 1]
+        enemy = min(opponents, default=None)
+        if enemy is None:
+            return
+        distance, target, position, yaw = enemy
+        bot.combat_target = target
+        bot.blind_wandering = 1010 in bot.effects
+        desired = angle_to(bot.position, self.practice_auto_aim_point(target, position, yaw))
+        self.turn_bot_turret(bot, desired, now, elapsed)
+        can_attack = (distance <= BIO_REACH and self.practice_geometry.clear_path(bot.position, position)
+                      and not any(effect in bot.effects for effect in (1010,)))
+        if not can_attack:
+            self.move_practice_bot(bot, enemy, now, elapsed, bot.yaw)
+            return
+        bot.path.clear()
+        bot.velocity = 0
+        if abs(angle_delta(bot.turret, desired)) <= 10 and self.apply_biochemical_contact(bot.index, target, now):
+            body = (pb_uint(1, bot.index) + pb_uint(2, target) + pb_bytes(3, encode_arena_position(position))
+                    + pb_float(4, bot.turret) + pb_uint(5, BIO_AMMO) + pb_uint(6, 0))
+            self.send(frame(52, 131, body), note="Biochemical close-range pulse")
+
+    def purchase_biochemical_upgrade(self, body):
+        with self.practice_hit_lock:
+            stage = self.bio_forms.get(0)
+            if (stage is None or stage >= len(BIO_UPGRADE_PRICES) or not self.arena_active.is_set()
+                    or self.practice_finished.is_set() or not self.practice_player_hp
+                    or 0 in self.biochemical_alive()
+                    or time.monotonic() >= self.practice_battle_deadline):
+                return
+            try:
+                if required_field(body, 1, 0) != stage + 1:
+                    return
+                loadout = self.biochemical_loadout(0, stage + 1)
+                with self.parts_state.lock:
+                    before = self.parts_state.balances
+                    price = BIO_UPGRADE_PRICES[stage]
+                    if before[1] < price:
+                        raise ValueError("钻石不足")
+                    self.parts_state.balances = (before[0], before[1] - price, before[2])
+                    try:
+                        self.parts_state.save()
+                    except OSError:
+                        self.parts_state.balances = before
+                        raise
+                self.transform_biochemical(0, stage + 1, time.monotonic(), loadout=loadout)
+                if self.practice_room is not None:
+                    try:
+                        self.parts_state.send_balance_changes(before, self.practice_room.send)
+                    except OSError:
+                        pass
+            except ValueError as exc:
+                self.send(pkt_common_message(msg=str(exc)), note="Biochemical upgrade rejected")
+            except OSError:
+                self.send(pkt_common_message(msg="生化升级未能同步，请查看当前钻石和等级"),
+                          note="Biochemical upgrade I/O error")
+
+
+    def setup_encounter_bots(self, tier):
+        geo = self.practice_geometry
+        offsets = sorted(
+            ((dx, dz) for dx in range(-60, 61, 3) for dz in range(-60, 61, 3)),
+            key=lambda offset: offset[0] ** 2 + offset[1] ** 2,
+        )
+        occupied = [pair[0] for pair in self.map_sites]
+        index = 0
+        for camp, (anchor, alternative) in enumerate(self.map_sites, 1):
+            spawns = [anchor]
+            candidates = [alternative]
+            candidates.extend(geo.point(anchor[0] + dx, anchor[2] + dz) for dx, dz in offsets
+                              if all(3 <= coordinate <= geo.width - 4
+                                     for coordinate in (anchor[0] + dx, anchor[2] + dz)))
+            for point in candidates:
+                if (all(planar_distance(point, other) >= ENCOUNTER_SPAWN_SPACING for other in occupied)
+                        and geo.clear_path(point, anchor, 2.0)):
+                    spawns.append(point)
+                    occupied.append(point)
+                    if len(spawns) == ENCOUNTER_TEAM_SIZE:
+                        break
+            if len(spawns) != ENCOUNTER_TEAM_SIZE:
+                raise ValueError(f"Not enough encounter spawn positions for camp {camp}")
+            for number, spawn in enumerate(spawns[int(camp == 1):], 1):
+                index += 1
+                name = f"{'友方' if camp == 1 else '敌方'}{number}号"
+                loadout = self.parts_state.encounter_bot_loadout(tier, name, geo.hulls)
+                loadout["prop"][2] *= 2
+                yaw = practice_spawn_yaw(spawn, self.map_width)
+                bot = PracticeBot(index, camp, loadout, spawn, yaw, yaw, {})
+                self.practice_bots[index] = bot
+                self.set_practice_bot_route(bot, number - 1)
+
+    def capture_extra_spawn(self, anchor):
+        geo = self.practice_geometry
+        occupied = [self.practice_spawn, *(bot.spawn for bot in self.practice_bots.values())]
+        scan_radius = 36 if self.capture_team_size == 7 else 24
+        offsets = sorted(((dx, dz) for dx in range(-scan_radius, scan_radius + 1, 3)
+                          for dz in range(-scan_radius, scan_radius + 1, 3)),
+                         key=lambda offset: offset[0] ** 2 + offset[1] ** 2)
+        for dx, dz in offsets:
+            x, z = anchor[0] + dx, anchor[2] + dz
+            if not all(3 <= coordinate <= self.map_width - 4 for coordinate in (x, z)):
+                continue
+            if self.map_sites:
+                point = geo.point(x, z)
+            else:
+                point = (x, anchor[1], z)
+            if (all(planar_distance(point, other) >= 6 for other in occupied)
+                    and geo.clear_path(point, anchor, 2.0)):
+                return point
+        raise ValueError(f"Not enough {self.capture_team_size}v{self.capture_team_size} spawn positions near the camp anchor")
 
     def bot_spawn_near(self, anchor, side):
         if side == 0 and self.practice_geometry.clear_path(anchor, anchor, 1.2):
@@ -5225,6 +6128,15 @@ class Conn:
     def set_practice_bot_route(self, bot, lane):
         bot.patrol_phase = None
         bot.support_refresh = bot.turret_refresh = 0.0
+        if self.map_rule == "encounter":
+            if not bot.roam_patrol or bot.roam_lane != lane:
+                bot.roam_patrol = self.encounter_patrol_route(bot, lane)
+            bot.roam_lane = lane
+            bot.roam_entry = [bot.roam_patrol[0]]
+            bot.roam_goal = None
+            bot.roam_goal_until = 0
+            bot.patrol_phase = "encounter"
+            return
         if self.map_sites:
             bot.roam_lane = lane
             loop = self.map_patrol if lane else self.map_patrol[::-1]
@@ -5245,19 +6157,48 @@ class Conn:
         self.rec.write(event="practice_bot_route", index=bot.index, camp=bot.camp,
                        lane=lane, entry=bot.roam_entry, patrol=bot.roam_patrol)
 
+    def encounter_patrol_route(self, bot, lane):
+        geo = self.practice_geometry
+        start = self.map_sites[bot.camp - 1][0]
+        enemy = self.map_sites[2 - bot.camp][0]
+        heading = math.radians(angle_to(start, enemy))
+        forward_x, forward_z = math.sin(heading), math.cos(heading)
+        x, z = self.encounter_patrol_center
+        clearance = max(0.8, geo.hulls[str(bot.loadout["shape"])][1][0])
+        lateral = (lane - 3) * 17
+        route = []
+        for forward, offset in ((2, 0), (36, 5), (58, -5)):
+            choices = (geo.point(x + forward_x * (forward + step) + forward_z * (lateral + offset + drift),
+                                 z + forward_z * (forward + step) - forward_x * (lateral + offset + drift))
+                       for step in (0, 8, -8, 16, -16, 24, -24)
+                       for drift in (0, 6, -6, 12, -12, 18, -18, 24, -24))
+            previous = route[-1] if route else bot.spawn
+            for point in choices:
+                if planar_distance(previous, point) < 12 or not geo.clear_path(point, point, clearance):
+                    continue
+                path = ([point] if geo.clear_path(previous, point, clearance)
+                        else geo.route(previous, point, clearance))
+                if path and planar_distance(path[-1], point) <= 5:
+                    route.append(path[-1])
+                    break
+        if not route:
+            return tuple(sorted(self.map_patrol, key=lambda point: planar_distance(point, enemy)))
+        return tuple(route)
+
     def send_bot_appear(self, bot):
         data = bot.loadout
         x, height, z = bot.position
         self.send(pkt_arena_appear(index=bot.index, camp=bot.camp, name=data["name"],
                                    shape_id=data["shape"], std_tank_id=data["standard"], hp=bot.hp,
                                    x=x, y=z, z=height, orientation=(bot.yaw + PRACTICE_SPAWN_ROOT_OFFSET) % 360,
-                                   slot_count=data["slots"], stars=data["stars"], parts=data["parts"],
+                                   coating_id=data["paint"], slot_count=data["slots"],
+                                   stars=data["stars"], parts=data["parts"],
                                    properties=data["prop"]),
                   note="Practice bot APPEAR")
 
     def practice_units(self, *, include_wrecks=False):
         if self.practice_player_hp or (include_wrecks and 0 in self.practice_last_death):
-            yield 0, 1, self.practice_player_position, self.practice_player_yaw
+            yield 0, self.player_camp, self.practice_player_position, self.practice_player_yaw
         for bot in self.practice_bots.values():
             if bot.hp or (include_wrecks and bot.index in self.practice_last_death):
                 yield bot.index, bot.camp, bot.position, bot.yaw
@@ -5278,7 +6219,11 @@ class Conn:
     def practice_property(self, index, prop, now):
         base = self.practice_stats(index)["prop"].get(prop, 0)
         modifier = self.practice_crew_modifier(index, 2 if prop == 38 else prop, now)
-        return max(0, round(base * (10000 + modifier) / 10000))
+        if prop == 18 and self.practice_effects(index).get(SLOW_SHELL_ITEM, 0) > now:
+            modifier_scale = 0.25
+        else:
+            modifier_scale = 1
+        return max(0, round(base * (10000 + modifier) * modifier_scale / 10000))
 
     def practice_set_health(self, index, hp):
         if index:
@@ -5324,6 +6269,8 @@ class Conn:
             if 0 in mods:
                 previous_max += round(self.practice_stats(index)["prop"][0] * mods[0] / 10000)
             self.practice_crew_properties_changed(index, previous_max, now)
+            if index == 0 and 2 in mods:
+                self.sync_magazine_reload(now)
 
     def add_practice_crew_effect(self, index, group, buff, duration, mods, source, now):
         maximum = self.practice_property(index, 0, now)
@@ -5341,8 +6288,8 @@ class Conn:
                     bot.next_fire = now + (bot.next_fire - now) * ratio
                 if bot.loadout["magazine"] and bot.reload_at > now:
                     bot.reload_at = now + (bot.reload_at - now) * ratio
-            elif self.magazine_reload_at is not None and self.magazine_reload_at > now:
-                self.magazine_reload_at = now + (self.magazine_reload_at - now) * ratio
+            else:
+                self.sync_magazine_reload(now)
 
     def send_practice_commander_skill(self, now=None):
         commander = (self.arena_loadout or {}).get("commander")
@@ -5447,7 +6394,8 @@ class Conn:
         if now < protected_until:
             return
         target_effects = self.practice_crew_effects.get(target, {})
-        props = self.practice_stats(target)["prop"]
+        target_stats = self.practice_stats(target)
+        props = target_stats["prop"]
         bounce = target_effects.get("crew_bounce")
         guaranteed = bool(bounce and bounce[0] > now)
         ricochet = max(0, min(10000, props.get(9 + plate, 0) + self.practice_crew_modifier(target, 11, now)))
@@ -5473,22 +6421,33 @@ class Conn:
         reduction = 90 if 1100 in effects else 20 * sum(key in effects for key in (1040, 1041, 1042))
         armor = max(0, props[3 + plate] * (100 - reduction) // 100)
         attack = self.practice_property(source, 1, now)
-        percent = {1010: 15, 1020: 30, 1030: 30, 1050: 80, 1100: 15, 1102: 65}.get(ammo, 100)
+        percent = {SLOW_SHELL_ITEM: 30, 1010: 15, 1020: 30, 1030: 30, 1050: 80, 1100: 15, 1102: 65}.get(ammo, 100)
         attacker_stats = self.practice_stats(source)
         tier = attacker_stats["tier"]
         penetration = attacker_stats["penetration"]
-        effective_armor = armor * PRACTICE_PENETRATION_SCALE / (PRACTICE_PENETRATION_SCALE + penetration)
-        armor_k = PRACTICE_ARMOR_BASE * tier ** 3
-        base_damage = max(1, round(attack * armor_k / (armor_k + effective_armor)))
+        target_tier = target_stats["tier"]
+        armor_percent_by_tier = (100, 100, 95, 90, 85, 80, 70, 60)
+        armor_percent = armor_percent_by_tier[target_tier] if 1 <= target_tier <= 7 else 100
+        scaled_armor = armor * armor_percent
+        denominator = 10000 * penetration
+        if denominator > 0:
+            numerator = attack * (denominator - scaled_armor)
+            base_damage = max(1, (2 * numerator + denominator) // (2 * denominator))
+        else:
+            base_damage = 1 if armor else max(1, attack)
         damage = max(1, base_damage * percent // 100)
+        if self.practice_barrel_damaged(source, now):
+            damage = max(1, damage * 70 // 100)
         self.rec.write(event="practice_shell_hit", source=source, target=target, plate=plate, armor=armor,
-                       effective_armor=effective_armor, penetration=penetration, attack=attack,
-                       ammo=ammo, tier=tier, armor_k=armor_k, damage=damage)
+                       formula_armor=scaled_armor / 100, target_tier=target_tier,
+                       armor_reduction=scaled_armor / denominator if denominator > 0 else None, penetration=penetration,
+                       attack=attack, ammo=ammo, tier=tier, damage=damage)
         if not self.apply_practice_damage(source, target, damage, now):
             return
         self.trigger_practice_crew(target, CREW_HIT_SKILLS, now)
-        if ammo in (1010, 1020, 1030, 1040, 1100):
-            duration, buff = {1010: (5, 12), 1020: (4, 13), 1030: (5, 14), 1040: (30, 15), 1100: (6, 15)}[ammo]
+        if ammo in (SLOW_SHELL_ITEM, 1010, 1020, 1030, 1040, 1100):
+            duration, buff = {SLOW_SHELL_ITEM: (5, 11), 1010: (5, 12), 1020: (4, 13),
+                              1030: (5, 14), 1040: (30, 15), 1100: (6, 15)}[ammo]
             key = ammo
             if ammo == 1040:
                 key = next((key for key in range(1040, 1043) if key not in effects),
@@ -5499,7 +6458,6 @@ class Conn:
                 self.send_practice_player_damage()
         if not flame and ammo == 0:
             self.roll_practice_injury(source, target, now)
-            self.roll_practice_engine_fire(source, target, now)
 
     def practice_set_effect(self, target, buff, source, duration, now):
         if target == 0:
@@ -5521,14 +6479,8 @@ class Conn:
                           note="Practice bot buff")
             bot.visuals[buff] = (instance, now + duration)
 
-    def roll_practice_engine_fire(self, source, target, now):
-        if not self.practice_health(target) or any(
-                index == target for _, index, _, _ in self.practice_engine_fires):
-            return
+    def start_practice_engine_fire(self, source, target, now):
         stats = self.practice_stats(target)
-        chance = stats["prop"][15]
-        if not chance or random.randrange(10000) >= chance:
-            return
         duration = self.practice_crew_duration(target, 3, ENGINE_FIRE_SECONDS)
         maximum = stats["prop"][0]
         prior_damage = 0
@@ -5541,7 +6493,7 @@ class Conn:
                   note="Practice engine fire")
         self.practice_set_effect(target, ENGINE_FIRE_BUFF, source, duration, now)
         self.rec.write(event="practice_engine_fire", source=source, target=target,
-                       chance=chance, duration=duration, total_damage=prior_damage)
+                       chance=stats["prop"][15], duration=duration, total_damage=prior_damage)
 
     def extinguish_practice_engine_fire(self, target):
         self.practice_engine_fires = [fire for fire in self.practice_engine_fires if fire[1] != target]
@@ -5554,12 +6506,28 @@ class Conn:
         stats = self.practice_stats(target)
         props = stats["prop"]
         effects = self.practice_bots[target].effects if target else self.practice_player_damage
-        injured = [effect for effect, rate in ((2, props[14]), (3, props[16]))
-                   if effect not in effects and random.randrange(10000) < rate]
-        roles = [effect for role, effect in ((0, 6), (1, 8), (2, 7))
-                 if role in stats["crew_roles"] and effect not in effects]
-        if roles and random.randrange(10000) < PRACTICE_CREW_INJURY_CHANCE:
-            injured.append(random.choice(roles))
+        injured = []
+        component_active = any(effects.get(effect, 0) > now for effect in (2, 3))
+        engine_on_fire = any(index == target and due > now
+                             for _, index, due, _ in self.practice_engine_fires)
+        if not component_active and not engine_on_fire:
+            # Keep the vehicle's existing roll rates. If several rolls pass,
+            # choose one result so none of the components always takes priority.
+            candidates = [effect for effect, rate in ((2, props[14]), (3, props[16]),
+                                                       (ENGINE_FIRE_EFFECT, props[15]))
+                          if rate and random.randrange(10000) < rate]
+            if candidates:
+                effect = random.choice(candidates)
+                if effect == ENGINE_FIRE_EFFECT:
+                    self.start_practice_engine_fire(source, target, now)
+                else:
+                    injured.append(effect)
+        crew = ((0, 6), (1, 8), (2, 7))
+        crew_injured = any(effects.get(effect, 0) > now for _, effect in crew)
+        if not crew_injured:
+            roles = [effect for role, effect in crew if role in stats["crew_roles"]]
+            if roles and random.randrange(10000) < PRACTICE_CREW_INJURY_CHANCE:
+                injured.append(random.choice(roles))
         for effect in injured:
             kind = {2: 1, 3: 2}.get(effect, 4)
             base_duration = PRACTICE_TRACK_BREAK_DURATION if effect == 3 else PRACTICE_DAMAGE_DURATION
@@ -5574,11 +6542,11 @@ class Conn:
             self.send_practice_player_damage()
 
     def team_kills(self):
-        return tuple((self.practice_kills if c == 1 else 0) +
+        return tuple((self.practice_kills if c == self.player_camp else 0) +
                      sum(b.kills for b in self.practice_bots.values() if b.camp == c) for c in self.camps)
 
     def team_damage(self):
-        return tuple((self.practice_damage_done if c == 1 else 0) +
+        return tuple((self.practice_damage_done if c == self.player_camp else 0) +
                      sum(b.damage for b in self.practice_bots.values() if b.camp == c) for c in self.camps)
 
     def practice_crew_duration(self, index, kind, duration):
@@ -5620,6 +6588,8 @@ class Conn:
             self.update_practice_report(attacker_id, {4: total})
             return True
         self.practice_last_death[target] = now
+        if self.map_mode == BIOCHEMICAL_ENTRY:
+            self.clear_biochemical_infection(target)
         self.practice_engagements.pop(target, None)
         for pair in tuple(self.close_duels):
             if target in pair:
@@ -5634,17 +6604,17 @@ class Conn:
         else:
             self.practice_kills += 1
         kills = attacker.kills if attacker else self.practice_kills
-        camp = attacker.camp if attacker else 1
+        camp = self.practice_camp(source)
         if victim:
             self.stop_practice_bot_flame(victim, now)
             victim.deaths += 1
-            victim.respawn_at = now + PRACTICE_RESPAWN_SECONDS
+            victim.respawn_at = None if self.map_mode == BIOCHEMICAL_ENTRY else now + PRACTICE_RESPAWN_SECONDS
             victim.repairs.clear()
             self.clear_bot_visual(victim, 40)
         else:
             self.practice_deaths += 1
             self.clear_practice_hero_buff(40)
-            self.practice_respawn_at = now + PRACTICE_RESPAWN_SECONDS
+            self.practice_respawn_at = None if self.map_mode == BIOCHEMICAL_ENTRY else now + PRACTICE_RESPAWN_SECONDS
             self.practice_repair_started = None
             self.clear_practice_hero_buff(REPAIR_KIT_BUFF)
             if self.practice_player_effects.pop(REFINED_FUEL_ITEM, None) is not None:
@@ -5658,18 +6628,27 @@ class Conn:
         self.extinguish_practice_engine_fire(target)
         self.update_practice_report(victim_id, {7: deaths})
         self.update_practice_report(attacker_id, {4: total, 3: kills})
-        self.send(frame(57, 1, pb_uint(1, camp) + encode_report_fields({3: self.team_kills()[camp - 1]})),
-                  note="Practice team score")
+        if self.map_mode == BIOCHEMICAL_ENTRY:
+            self.send_biochemical_counts()
+        else:
+            self.send(frame(57, 1, pb_uint(1, camp) + encode_report_fields({3: self.team_kills()[camp - 1]})),
+                      note="Practice team score")
         self.update_practice_killer(source, target)
         self.send(frame(52, 144, pb_uint(1, target)), note="Practice destroyed")
-        if target == 0:
+        if target == 0 and self.map_mode != BIOCHEMICAL_ENTRY:
             self.send_practice_revive_options()
-        a, b = self.practice_stats(source), self.practice_stats(target)
-        names = [data["name"].replace("[", "［").replace("]", "］") for data in (a, b)]
-        self.send(pkt_common_message(2 if camp == 1 else 3, f"{names[0]}[level={a['tier']}][level={b['tier']}]{names[1]}"),
-                  note="Practice kill announcement")
+        self.send_practice_kill_announcement(source, target, camp)
         self.trigger_practice_crew(source, CREW_KILL_SKILLS, now)
         return False
+
+    def send_practice_kill_announcement(self, source, target, camp):
+        participants = (source, target)
+        stats = [self.practice_stats(index) for index in participants]
+        names = [data["name"].replace("[", "［").replace("]", "］") for data in stats]
+        levels = [data["rank_level"] for data in stats]
+        msg = f"{names[0]}[level={levels[0]}][level={levels[1]}]{names[1]}"
+        self.send(pkt_common_message(2 if camp == self.player_camp else 3, msg),
+                  note="Practice kill announcement")
 
     def update_practice_killer(self, source, target):
         if target == 0 and self.practice_camp(source) != 1:
@@ -5701,7 +6680,7 @@ class Conn:
         start = self.practice_battle_deadline - self.practice_duration
         # Retire Way_2 before the legacy two-second tween re-enables its empty background.
         clear_start_at = start + 1.5
-        sites = random.sample(random.choice(self.drop_pairs), 2)
+        sites = [] if self.map_mode == BIOCHEMICAL_ENTRY else random.sample(random.choice(self.drop_pairs), 2)
         flights = [(start + self.practice_duration * n / 3, (x, self.practice_geometry.point(x,z)[1]+1.15 if self.map_sites else 1.25, z), n)
                    for n, (x, z) in enumerate(sites, 1)]
         plane_sent = False
@@ -5727,7 +6706,8 @@ class Conn:
                         self.tick_practice_bot(bot, now, elapsed)
                     self.drop_runners = {camp: choice[1] for camp, choice in self.drop_candidates.items()}
                     self.update_practice_visibility(now)
-                    if self.update_practice_capture(now) is not None:
+                    bio_finished = self.map_mode == BIOCHEMICAL_ENTRY and 0 in self.biochemical_alive()
+                    if bio_finished or self.update_practice_capture(now) is not None:
                         self.arena_active.clear()
                         self.practice_finished.set()
                         return
@@ -5789,6 +6769,8 @@ class Conn:
         for source, target, _, amount in sorted(ready + engine_ready, key=lambda event: event[2]):
             self.apply_practice_damage(source, target, amount, now, burning=True)
         self.tick_practice_mines(now)
+        if self.map_mode == BIOCHEMICAL_ENTRY and self.bio_hits:
+            self.tick_biochemical_infection(now)
 
     def tick_practice_bot(self, bot, now, elapsed):
         if bot.flame_stop_retry_at and now >= bot.flame_stop_retry_at:
@@ -5809,6 +6791,15 @@ class Conn:
         bot.repairs = [(at, amount) for at, amount in bot.repairs if at > now]
         if ready:
             self.heal_practice_bot(bot, sum(ready), now)
+        if self.map_rule == "encounter":
+            self.tick_encounter_bot(bot, now, elapsed)
+            return
+        if self.map_mode == BIOCHEMICAL_ENTRY:
+            if bot.index in self.bio_forms:
+                self.tick_biochemical_bot(bot, now, elapsed)
+            else:
+                self.tick_biochemical_federal(bot, now, elapsed)
+            return
         blinded = 1010 in bot.effects
         if blinded != bot.blind_wandering:
             bot.blind_wandering = blinded
@@ -5836,11 +6827,12 @@ class Conn:
                       and "stealth" not in self.practice_crew_effects.get(enemy[1], {})]
         flame_reach = props.get(40, 0) / 100 if bot.loadout["flame"] else 0
         spotters = tuple(self.practice_spotters(bot.camp))
-        enemies = [(distance, index, position, yaw) for distance, index, position, yaw in detectable
-                   if (self.practice_geometry.clear_path(bot.position, position) or distance <= flame_reach)
-                   and any(planar_distance(observer, position) <= observer_sight
-                           and self.practice_has_spotting_line(observer, index, position)
-                           for observer, observer_sight in spotters)]
+        enemies = []
+        for distance, index, position, yaw in detectable:
+            direct = distance <= flame_reach or self.practice_geometry.clear_path(bot.position, position)
+            if any(self.practice_can_spot(observer, sight, index, position, allow_line=direct)
+                   for observer, sight in spotters):
+                enemies.append((distance, index, position, yaw))
         defending = self.practice_flag_defense_camp() == bot.camp
         attackable = [enemy for enemy in enemies if self.can_attack_practice_enemy(bot, enemy, now)]
         flag_enemies = [enemy for enemy in attackable if self.inside_practice_flag(enemy[2])] if defending else []
@@ -5907,6 +6899,61 @@ class Conn:
                 delta = angle_delta(heading, angle_to(bot.position, focus))
                 heading = (heading + max(-40, min(40, delta))) % 360
             self.turn_bot_turret(bot, heading, now, elapsed)
+
+    def tick_encounter_bot(self, bot, now, elapsed):
+        maximum = bot.loadout["prop"][0]
+        if not bot.encounter_retreating and bot.hp * 5 < maximum:
+            bot.encounter_retreating = True
+            bot.aim_target = bot.aim_aligned_at = bot.combat_target = None
+            bot.path.clear()
+            bot.navigation_goal = bot.blocked_since = None
+            bot.escape_until = bot.replan_at = 0
+            self.stop_practice_bot_flame(bot, now)
+        self.restore_practice_bot_weapon(bot, now)
+        if bot.encounter_retreating:
+            bot.blind_wandering = False
+            if planar_distance(bot.position, bot.spawn) > ENCOUNTER_RETREAT_RANGE:
+                bot.encounter_heal_at = None
+                self.move_practice_bot(bot, None, now, elapsed, bot.yaw, search_goal=bot.spawn)
+                self.turn_bot_turret(bot, bot.yaw, now, elapsed)
+                return
+            bot.velocity = 0
+            bot.path.clear()
+            if bot.encounter_heal_at is None:
+                bot.encounter_heal_at = now + 3
+            elif now >= bot.encounter_heal_at:
+                seconds = int(now - bot.encounter_heal_at) + 1
+                bot.encounter_heal_at += seconds
+                self.heal_practice_bot(bot, max(1, round(maximum * seconds / 20)), now)
+            if bot.hp < maximum:
+                return
+            bot.encounter_retreating = False
+            bot.encounter_heal_at = None
+            bot.navigation_goal = bot.blocked_since = None
+            bot.escape_until = bot.replan_at = 0
+            self.set_practice_bot_route(bot, bot.roam_lane)
+
+        bot.blind_wandering = 1010 in bot.effects
+        self.move_practice_bot(bot, None, now, elapsed, bot.yaw)
+        target = None
+        if now >= bot.next_fire and not any(effect in bot.effects for effect in (1010, SILENCE_SHELL_ITEM)):
+            sight = self.practice_property(bot.index, 36, now) / 100
+            if 6 in bot.effects:
+                sight *= 0.75
+            enemies = ((planar_distance(bot.position, position), index, position, yaw)
+                       for index, camp, position, yaw in self.practice_units()
+                       if camp != bot.camp and CAMO_NET_ITEM not in self.practice_effects(index)
+                       and "stealth" not in self.practice_crew_effects.get(index, {})
+                       and self.practice_can_spot(bot.position, sight, index, position))
+            target = next((enemy for enemy in sorted(enemies)
+                           if self.can_attack_practice_enemy(bot, enemy, now)), None)
+        bot.combat_target = target[1] if target else None
+        if target:
+            self.aim_and_fire_practice_bot(bot, target, now, elapsed)
+        else:
+            bot.aim_target = bot.aim_aligned_at = None
+            self.stop_practice_bot_flame(bot, now)
+            self.turn_bot_turret(bot, bot.yaw, now, elapsed)
 
     def practice_last_contact_goal(self, bot, enemy, now):
         if bot.flag_role:
@@ -5999,10 +7046,10 @@ class Conn:
                     # Player sightings need not wait for the first hit.
                     sight = next((r for p,r in self.practice_spotters(1) if p == position), 0)
                     for other, team, pos, _ in units:
-                        if (team != camp and planar_distance(position, pos) <= sight
+                        if (team != camp
                                 and 2040 not in self.practice_effects(other)
                                 and "stealth" not in self.practice_crew_effects.get(other, {})
-                                and self.practice_has_spotting_line(position, other, pos)):
+                                and self.practice_can_spot(position, sight, other, pos)):
                             self.team_contacts[0] = (other, pos, now)
                             contact, recent = pos, True
                             break
@@ -6095,18 +7142,19 @@ class Conn:
         return hp if 0 < hp * 10 < self.practice_property(index, 0, now) * 3 else 0
 
     def can_attack_practice_enemy(self, bot, enemy, now):
-        distance, index, position, _ = enemy
+        _, index, position, target_yaw = enemy
         victim = self.practice_bots.get(index)
         if now < (victim.invincible_until if victim else self.practice_invincible_until):
             return False
-        yaw = angle_to(bot.position, position)
+        aim = self.practice_auto_aim_point(index, position, target_yaw)
+        yaw = angle_to(bot.position, aim)
         if bot.loadout["flame"]:
-            if distance <= bot.loadout["prop"][40] / 100 and bot.rounds:
-                if self.practice_bot_shot_ray(bot, index, position, yaw, flame=True) is not None:
+            if planar_distance(bot.position, aim) <= self.flame_attack_reach(bot.loadout) and bot.rounds:
+                if self.practice_bot_shot_ray(bot, index, aim, yaw, flame=True) is not None:
                     return True
             if not self.available_bot_ammo(bot, index, now):
                 return False
-        return self.practice_bot_shot_ray(bot, index, position, yaw) is not None
+        return self.practice_bot_shot_ray(bot, index, aim, yaw) is not None
 
     def choose_practice_bot_target(self, bot, candidates, now):
         if not candidates:
@@ -6160,7 +7208,10 @@ class Conn:
             flag_goal = self.practice_flag_patrol_goal(bot, clearance, now)
         else:
             bot.flag_patrol = None
-        if ranged_support:
+        simple_combat = self.map_rule in ("encounter", "biochemical")
+        if simple_combat:
+            flank_goal = retreat_goal = None
+        elif ranged_support:
             bot.flank_target = bot.retreat_target = bot.blocked_since = None
             bot.escape_until = bot.replan_at = 0
             flank_goal, retreat_goal = None, self.duel_support_goal(bot, enemy, clearance)
@@ -6169,7 +7220,7 @@ class Conn:
                 bot, enemy, clearance)
         if not enemy or bot.flag_role:
             bot.retreat_target = None
-        close_pursuit = bool(not bot.flag_role and enemy and flank_goal is None and retreat_goal is None
+        close_pursuit = bool(not simple_combat and not bot.flag_role and enemy and flank_goal is None and retreat_goal is None
                              and (forced_pursuit or hull_type == 0
                                   or hull_type == 2 and distance <= HEAVY_CLOSE_DISTANCE))
         reloading_in_cover = bool(bot.cover_plan and bot.cover_plan.returning and now < bot.next_fire)
@@ -6178,7 +7229,7 @@ class Conn:
         if retreat_goal is not None:
             bot.cover_plan = None
         cover_goal = (self.heavy_combat_goal(bot, enemy, close_pursuit, clearance, now)
-                      if hull_type == 2 and (enemy or reloading_in_cover)
+                      if not simple_combat and hull_type == 2 and (enemy or reloading_in_cover)
                       and retreat_goal is None and not bot.flag_role and not bot.blind_wandering else None)
         roaming = not (bot.flag_role or bot.blind_wandering or enemy or search_goal or cover_goal)
         if roaming:
@@ -6212,7 +7263,7 @@ class Conn:
                 flank_points.sort(key=lambda point: planar_distance(bot.position, point))
             aim = next((point for point in flank_points if self.practice_geometry.clear_path(point, point, clearance)),
                        aim)
-        elif enemy and hull_type == 1 and not bot.flag_role:
+        elif enemy and not simple_combat and hull_type == 1 and not bot.flag_role:
             angle = math.radians(target_yaw + (90 if bot.roam_lane == 0 else -90))
             aim = (aim[0] + math.sin(angle) * MEDIUM_FLANK_DISTANCE, aim[1],
                    aim[2] + math.cos(angle) * MEDIUM_FLANK_DISTANCE)
@@ -6271,7 +7322,7 @@ class Conn:
         reverse_heading = (heading + 180) % 360
         if not enemy and search_goal and not bot.blind_wandering:
             facing_enemy = angle_to(bot.position, search_goal)
-        if bot.path and (enemy or search_goal) and abs(angle_delta(facing_enemy, heading)) > (85 if bot.velocity < 0 else 95):
+        if not simple_combat and bot.path and (enemy or search_goal) and abs(angle_delta(facing_enemy, heading)) > (85 if bot.velocity < 0 else 95):
             heading = reverse_heading
             forward = False
         elif (bot.path and not enemy and (escaping or cover_goal or flag_goal is not None)
@@ -6302,7 +7353,7 @@ class Conn:
             moved = self.practice_geometry.clear_path(bot.position, point, clearance)
             current = hull_footprint(bot.position, previous_yaw, self.practice_hull(bot.index))
             candidate = hull_footprint(point, bot.yaw, self.practice_hull(bot.index))
-            for index, _, position, yaw in self.practice_units():
+            for index, _, position, yaw in self.practice_units(include_wrecks=self.map_mode != BIOCHEMICAL_ENTRY):
                 if index == bot.index or planar_distance(point, position) > half[2] + self.practice_hull_length(index) + 2:
                     continue
                 other = hull_footprint(position, yaw, self.practice_hull(index))
@@ -6406,16 +7457,19 @@ class Conn:
         return loop if bot.roam_lane else loop[::-1]
 
     def practice_roam_waypoint(self, bot, clearance, now):
-        scores = self.team_kills()
-        lead = scores[bot.camp-1] > max(score for c,score in enumerate(scores,1) if c != bot.camp)
-        phase = "advance" if lead else "center"
+        lead = False
+        phase = "encounter"
+        if self.map_rule != "encounter":
+            scores = self.team_kills()
+            lead = scores[bot.camp-1] > max(score for c,score in enumerate(scores,1) if c != bot.camp)
+            phase = "advance" if lead else "center"
         if bot.patrol_phase != phase:
             if bot.patrol_phase or lead:
                 bot.roam_entry.clear()
             else:
                 # Keep the randomized approach, then converge before the teams split too far.
                 del bot.roam_entry[1:]
-            loop = self.patrol_loop(bot,clearance,phase)
+            loop = bot.roam_patrol if phase == "encounter" else self.patrol_loop(bot,clearance,phase)
             if len(loop) >= 3:
                 bot.roam_patrol = loop
             bot.patrol_phase = phase
@@ -6530,7 +7584,7 @@ class Conn:
         geometry = self.practice_geometry
         length = self.practice_hull_length(bot.index)
         blockers = [(position, length + self.practice_hull_length(index) + 0.5)
-                    for index, _, position, _ in self.practice_units()
+                    for index, _, position, _ in self.practice_units(include_wrecks=self.map_mode != BIOCHEMICAL_ENTRY)
                     if index != bot.index and planar_distance(bot.position, position) < 15]
         route = geometry.route(bot.position, goal, clearance, blockers) if goal else []
         if route and planar_distance(bot.position, route[-1]) > 2:
@@ -6551,7 +7605,15 @@ class Conn:
         self.rec.write(event="practice_bot_repath", index=bot.index, position=bot.position,
                        next_point=bot.path[0] if bot.path else None)
 
+    def practice_auto_aim_point(self, index, position, yaw):
+        hull = self.practice_hull(index)
+        (x, z), _ = hull_footprint(position, yaw, hull)
+        height = hull[0][1] if hull else 1.0
+        return x, position[1] + height, z
+
     def turn_bot_turret(self, bot, desired_yaw, now, elapsed, force=False):
+        if bot.effects.get(TURRET_LOCK_SHELL_ITEM, 0) > now:
+            return
         turn = min(48, max(20, bot.loadout["prop"][20] / 10000 * 1.4)) * elapsed
         delta = angle_delta(bot.turret, desired_yaw)
         bot.turret = (bot.turret + max(-turn, min(turn, delta))) % 360
@@ -6563,12 +7625,13 @@ class Conn:
                       note="Practice bot turret")
 
     def aim_and_fire_practice_bot(self, bot, enemy, now, elapsed, allow_fire=True):
-        _, target, aim, _ = enemy
+        _, target, position, target_yaw = enemy
         if 1010 in bot.effects:
             bot.aim_aligned_at = None
             self.stop_practice_bot_flame(bot, now)
             return
         props = bot.loadout["prop"]
+        aim = self.practice_auto_aim_point(target, position, target_yaw)
         desired_yaw = angle_to(bot.position, aim)
         changed_target = bot.aim_target != target
         if changed_target:
@@ -6579,9 +7642,9 @@ class Conn:
                 delay = 0
             elif self.practice_crew_modifier(bot.index, "accuracy", now):
                 delay *= 0.8
-            bot.aim_ready_at = now + delay / (0.75 if 8 in bot.effects else 1)
+            bot.aim_ready_at = now + delay / (0.75 if self.practice_gunner_injured(bot.index, now) else 1)
         self.turn_bot_turret(bot, desired_yaw, now, elapsed, changed_target)
-        if any(effect in bot.effects for effect in (2, 8, 1020, 1030)):
+        if bot.effects.get(SILENCE_SHELL_ITEM, 0) > now:
             bot.aim_aligned_at = None
             self.stop_practice_bot_flame(bot, now)
             return
@@ -6596,7 +7659,8 @@ class Conn:
             self.stop_practice_bot_flame(bot, now)
             return
         magazine, flame = bot.loadout["magazine"], bot.loadout["flame"]
-        flame_in_range = bool(flame and planar_distance(bot.position, aim) <= props[40] / 100)
+        flame_reach = self.flame_attack_reach(bot.loadout) if flame else 0
+        flame_in_range = bool(flame and planar_distance(bot.position, aim) <= flame_reach)
         if flame and (not flame_in_range or not bot.rounds or changed_target):
             self.stop_practice_bot_flame(bot, now)
         if now < max(bot.aim_ready_at, bot.aim_aligned_at + BOT_FIRE_ALIGNMENT_SECONDS):
@@ -6658,7 +7722,7 @@ class Conn:
         length = math.sqrt(sum(value * value for value in ray))
         if length > 0.01:
             velocity = tuple(value * speed / length for value in ray)
-            reach = min(props[40] / 100, length + 4) if flame and not ammo else length + 5
+            reach = min(flame_reach, length + 4) if flame and not ammo else length + 5
             self.practice_projectiles.append((bot.index, origin, velocity, reach, ammo))
 
     def restore_practice_bot_weapon(self, bot, now):
@@ -6691,13 +7755,14 @@ class Conn:
     def practice_first_collision(self, source, start, delta, *, flame=False):
         wall = None if flame else self.practice_geometry.world_hit(start, delta)
         closest = (wall, None, None) if wall is not None else None
-        for index, _, position, yaw in self.practice_units():
+        include_wrecks = not flame and self.map_mode != BIOCHEMICAL_ENTRY
+        for index, _, position, yaw in self.practice_units(include_wrecks=include_wrecks):
             if index == source:
                 continue
             hull = self.practice_geometry.hulls.get(str(self.practice_stats(index)["shape"]))
             hit = vehicle_fraction(start, delta, position, yaw, hull)
             if hit is not None and (closest is None or hit[0] < closest[0]):
-                closest = hit[0], index, hit[1]
+                closest = (hit[0], index, hit[1]) if self.practice_health(index) else (hit[0], None, None)
         return closest
 
     def practice_bot_shot_ray(self, bot, target, aim, yaw, *, flame=False):
@@ -6708,7 +7773,7 @@ class Conn:
         if self.practice_first_collision(bot.index, mount, barrel, flame=flame) is not None:
             return None
         origin = tuple(a + b for a, b in zip(mount, barrel))
-        toward = subtract((aim[0], aim[1] + 1.0, aim[2]), origin)
+        toward = subtract(aim, origin)
         distance = math.hypot(toward[0], toward[2])
         if distance <= 0.01:
             return None
@@ -6805,11 +7870,11 @@ class Conn:
 
     def cleanse_practice_unit(self, target, now):
         effects = self.practice_effects(target)
-        for key in (*PRACTICE_INJURY_BUFFS, 1010, 1020, 1030, 1040, 1041, 1042, 1100):
+        for key in (*PRACTICE_INJURY_BUFFS, SLOW_SHELL_ITEM, 1010, 1020, 1030, 1040, 1041, 1042, 1100):
             effects.pop(key, None)
         self.practice_burns = [burn for burn in self.practice_burns if burn[1] != target]
         self.extinguish_practice_engine_fire(target)
-        for buff in (*PRACTICE_INJURY_BUFFS.values(), 12, 13, 14, 15, 40):
+        for buff in (*PRACTICE_INJURY_BUFFS.values(), 11, 12, 13, 14, 15, 40):
             if target:
                 self.clear_bot_visual(self.practice_bots[target], buff)
             else:
@@ -6869,7 +7934,7 @@ class Conn:
         self.practice_mines = remaining
 
     def practice_camp(self, index):
-        return self.practice_bots[index].camp if index else 1
+        return self.practice_bots[index].camp if index else self.player_camp
 
     def heal_practice_bot(self, bot, amount, now):
         hp = min(self.practice_property(bot.index, 0, now), bot.hp + amount)
@@ -6884,7 +7949,7 @@ class Conn:
         self.send_practice_camouflage(bot.index, hidden)
 
     def practice_spotters(self, camp):
-        for index, team, position, _ in self.practice_units(include_wrecks=True):
+        for index, team, position, _ in self.practice_units(include_wrecks=self.map_mode != BIOCHEMICAL_ENTRY):
             if team != camp:
                 continue
             sight = self.practice_stats(index)["prop"][36] / 100
@@ -6898,17 +7963,24 @@ class Conn:
 
     def update_practice_visibility(self, now=None):
         now = time.monotonic() if now is None else now
-        observers = tuple(self.practice_spotters(1))
+        observers = tuple(self.practice_spotters(self.player_camp))
         for bot in self.practice_bots.values():
-            if bot.camp != 1:
-                spotted = any(planar_distance(position, bot.position) <= sight
-                              and self.practice_has_spotting_line(position, bot.index, bot.position)
+            if bot.camp != self.player_camp:
+                spotted = any(self.practice_can_spot(position, sight, bot.index, bot.position)
                               for position, sight in observers)
                 if spotted:
                     self.practice_last_spotted[bot.index] = now
                 elif observers:
                     spotted = now - self.practice_last_spotted.get(bot.index, -math.inf) < PRACTICE_SIGHT_LOSS_DELAY
                 self.send_practice_camouflage(bot.index, False, unspotted=not spotted)
+
+    def practice_can_spot(self, position, sight, index, observed, *, allow_line=True):
+        if sight <= 0:
+            return False
+        distance = planar_distance(position, observed)
+        if distance <= PRACTICE_PROXIMITY_SPOTTING:
+            return True
+        return allow_line and distance <= sight and self.practice_has_spotting_line(position, index, observed)
 
     def practice_has_spotting_line(self, position, index, observed):
         geometry = self.practice_geometry
@@ -6955,9 +8027,13 @@ class Conn:
         bot.last_contact = None
         bot.support_ally = bot.support_anchor = bot.support_goal = None
         bot.position = bot.spawn
+        bot.encounter_retreating = False
+        bot.encounter_heal_at = None
         teammate = next((other for other in self.practice_bots.values()
                          if other.index != bot.index and other.camp == bot.camp), None)
-        self.set_practice_bot_route(bot, 1 - teammate.roam_lane if teammate else random.randrange(2))
+        lane = (bot.roam_lane if self.map_rule == "encounter" else
+                (1 - teammate.roam_lane if teammate else random.randrange(2)))
+        self.set_practice_bot_route(bot, lane)
         bot.yaw = bot.turret = practice_spawn_yaw(bot.spawn, self.map_width)
         bot.aim_target = bot.turret_command = None
         bot.aim_aligned_at = None
@@ -6984,9 +8060,11 @@ class Conn:
 
 
     def send_practice_report(self):
-        body = b"".join(pb_bytes(1, pb_uint(1, camp) + encode_report_fields({3: 0})) for camp in self.camps)
+        scores = ((BIO_BOT_COUNT + 1, 0) if self.map_mode == BIOCHEMICAL_ENTRY else (0,) * len(self.camps))
+        body = b"".join(pb_bytes(1, pb_uint(1, camp) + encode_report_fields({3: score}))
+                        for camp, score in zip(self.camps, scores))
         loadout = self.arena_loadout
-        rows = [(1, PRACTICE_PLAYER_ID, loadout)]
+        rows = [(self.player_camp, PRACTICE_PLAYER_ID, loadout)]
         rows.extend((bot.camp, bot.player_id, bot.loadout) for bot in self.practice_bots.values())
         for camp, player_id, data in rows:
             player = (pb_uint(1, camp) + pb_bytes(2, data["name"]) + pb_bytes(3, player_id)
@@ -7086,11 +8164,13 @@ class Conn:
     def settle_practice_tasks(self):
         if self.practice_settled:
             return
-        won = self.practice_winning_camp() == 1
-        mvp = won and self.practice_mvp(self.practice_rows(), 1) == PRACTICE_PLAYER_ID
+        won = self.practice_winning_camp() == self.player_camp
+        mvp = won and self.practice_mvp(self.practice_rows(), self.player_camp) == PRACTICE_PLAYER_ID
         try:
             with self.parts_state.lock:
                 previous = self.parts_state.balances
+                rank_before = self.parts_state.military_profile()[1]
+                research_before = self.parts_state.research_exp
                 rewards = self.parts_state.save_task_events({
                     "battles": 1, "wins": int(won), "kills": self.practice_kills,
                     "round_kills": self.practice_kills, "kill_rounds": int(bool(self.practice_kills)),
@@ -7099,17 +8179,24 @@ class Conn:
                            "deaths": self.practice_deaths, "mvp": int(mvp),
                            "shots": self.practice_shots, "hits": self.practice_hits})
                 self.practice_settled = True
-                self.rank_result = (self.parts_state.military_profile()[0], *self.parts_state.tasks["rank_gain"])
+                level, rank_after, _, _ = self.parts_state.military_profile()
+                self.rank_result = (level, *self.parts_state.tasks["rank_gain"])
+                self.rank_report_experience = rank_before, rank_after
                 if self.practice_room is not None:
                     self.practice_room.pending_durability = self.arena_loadout.get("tank_id")
                     send = self.practice_room.send
                     self.parts_state.send_balance_changes(previous, send)
                     if rewards:
                         self.parts_state.send_task_reward(rewards, send)
+                    if not rewards.get(3) and self.parts_state.research_exp != research_before:
+                        send(frame(21, 107, pb_uint(1, self.parts_state.research_exp)))
         except (ValueError, OSError) as exc:
             self.rec.write(event="practice_task_error", message=str(exc))
 
     def practice_winning_camp(self):
+        if self.map_mode == BIOCHEMICAL_ENTRY:
+            federal, infected = self.biochemical_alive()
+            return 2 if infected > federal else 1
         if self.practice_capture.winner is not None:
             return self.practice_capture.winner + 1
         scores = list(zip(self.team_kills(), self.team_damage()))
@@ -7117,7 +8204,7 @@ class Conn:
         return scores.index(top)+1 if scores.count(top) == 1 else 0
 
     def practice_rows(self):
-        rows = [(PRACTICE_PLAYER_ID, 1, self.arena_loadout, self.practice_kills,
+        rows = [(PRACTICE_PLAYER_ID, self.player_camp, self.arena_loadout, self.practice_kills,
                  self.practice_damage_done, self.practice_deaths)]
         rows.extend((bot.player_id, bot.camp, bot.loadout, bot.kills, bot.damage, bot.deaths)
                     for bot in self.practice_bots.values())
@@ -7146,42 +8233,12 @@ class Conn:
                            41: loadout["evolution"], 15: loadout.get("rank_level", 1)})
             if player == PRACTICE_PLAYER_ID and self.practice_settled:
                 fields[15], fields[5], fields[13] = self.rank_result
+                fields[42], fields[43] = self.rank_report_experience
             data = pb_bytes(1, loadout["name"]) + pb_bytes(2, player) + pb_uint(3, camp)
             data += b"".join(pb_bytes(4, pb_uint(1, key) + pb_bytes(2, str(value)))
                              for key, value in fields.items())
             records.append(pb_bytes(2, data))
         return frame(42, 1, pb_bytes(1, summary) + b"".join(records))
-
-    def send_practice_summary(self):
-        winner = self.practice_capture.winner
-        if len(self.camps) == 3:
-            winning = self.practice_winning_camp()
-            outcome = ("平局","我方胜利","第二方胜利","第三方胜利")[winning]
-            score = ":".join(map(str,self.team_kills()))
-            self.send(pkt_common_timing(5, f"{outcome}  比分 {score}  击败 {self.practice_kills}  伤害 {self.practice_damage_done}",
-                                        PRACTICE_SUMMARY_SECONDS), note="Three camp summary")
-            self.rec.write(event="practice_summary", result=outcome, scores=self.team_kills(), damage=self.team_damage())
-            return
-        friendly, enemy = self.team_kills()
-        winning_camp = self.practice_winning_camp()
-        if winner is not None:
-            result = ("我方占满旗，胜利", "敌方占满旗，失败")[winner]
-        elif not winning_camp:
-            result = "时间到，平局"
-        elif friendly == enemy:
-            friendly_damage, enemy_damage = self.team_damage()
-            outcome = "胜利" if winning_camp == 1 else "失败"
-            result = f"时间到，按全队累计伤害判定{outcome}（{friendly_damage}:{enemy_damage}）"
-        elif winning_camp == 1:
-            result = "时间到，击败数领先，胜利"
-        else:
-            result = "时间到，敌方击败数领先，失败"
-        score = (f"{result}  比分 {friendly}:{enemy}  击败 {self.practice_kills}"
-                 f"  造成伤害 {self.practice_damage_done}  承受伤害 {self.practice_damage_taken}")
-        self.send(pkt_common_timing(5, score, PRACTICE_SUMMARY_SECONDS), note="Practice final summary")
-        self.rec.write(event="practice_summary", port=self.port, kills=self.practice_kills,
-                       damage=self.practice_damage_done, received=self.practice_damage_taken,
-                       capture_winner=winner, result=result)
 
     def send_practice_plane(self, site, wave):
         x, _, z = site
@@ -7368,6 +8425,7 @@ class Conn:
         if self.arena_loadout["magazine"]:
             self.magazine_rounds = self.arena_loadout["magazine"][0]
             self.magazine_reload_at = None
+            self.magazine_reload_started_at = None
             self.magazine_last_tick = None
             self.send_magazine_count("respawn")
 
@@ -7399,13 +8457,14 @@ class Conn:
                  for prop in (0, 1, 2, 18, 19, 21, 22, 23, 24, 26, 38) if prop in base}
         props[21] = max(1, props[21] - self.practice_crew_modifier(0, "accuracy", now))
         props[18] = props[18] * 3 // 4 if 7 in active else props[18]
-        props[26] = max(1, props[26] * 3 // 4) if 8 in active else props[26]
+        if self.practice_gunner_injured(0, now):
+            props[26] = max(1, props[26] * 3 // 4)
         props[36] = round(self.practice_view_distance() * 100)
         effects = self.practice_player_effects
         if effects.get(REFINED_FUEL_ITEM, 0) > now:
             props[18] *= 2
         flags = ((0, 3 in active), (1, not self.practice_player_can_fire(now)),
-                 (2, False), (3, 1030 in effects), (5, 1010 in effects))
+                 (2, False), (3, effects.get(TURRET_LOCK_SHELL_ITEM, 0) > now), (5, 1010 in effects))
         payload = encode_fight_properties(props) + b"".join(
             pb_bytes(2, pb_uint(1, flag) + pb_uint(2, value)) for flag, value in flags)
         self.send(frame(53, 2, payload), note="Practice damage controls")

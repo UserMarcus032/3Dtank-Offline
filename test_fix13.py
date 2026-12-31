@@ -23,8 +23,8 @@ with tempfile.TemporaryDirectory() as tmp:
             raise AssertionError("Fuel cap exceeded")
         status = packets[-1][4:]
         assert e.required_field(status,4,0)==3+level and e.required_field(status,5,0)==0
-    assert state.balances[1] == 100000 - sum(range(3,16))*e.FUEL_PRICE
-    print("PASS VIP 0-12 fuel quota, balances and status")
+    assert state.balances[1] == 100000 - sum(range(3,3+len(e.VIP_THRESHOLDS)))*e.FUEL_PRICE
+    print("PASS all VIP levels: fuel quota, balances and status")
 
 c = e.Conn(None,3,1,None,SimpleNamespace(write=lambda **k:None),arena=("full",52,0),arena_appear=1)
 c.arena_active.set()
@@ -42,11 +42,11 @@ c.practice_camp = lambda i:2 if i==1 else 1
 c.practice_geometry = SimpleNamespace(clear_path=lambda *a:True)
 c.practice_stats = lambda i:{"prop":{0:10000}}
 c.apply_practice_damage = lambda source,target,amount,now:damage.append((source,target,amount))
-for code,bank in ((2,c.practice_player_damage),(8,c.practice_player_damage),(1020,c.practice_player_effects)):
+for code,bank in ((2,c.practice_player_damage),(1020,c.practice_player_effects)):
     bank[code] = 999
-    assert not c.practice_player_can_fire(100)
+    assert c.practice_player_can_fire(100) == (code == 2)
     with patch("time.monotonic",return_value=100):
-        c.last_special_shot=99.9
+        c.last_special_shot=97.9
         c.last_tool_use = -100
         c.practice_tool_ready_at = {}
         c.use_practice_tool(e.pb_uint(1,2090))
@@ -54,8 +54,10 @@ for code,bank in ((2,c.practice_player_damage),(8,c.practice_player_damage),(102
     bank.clear()
 assert c.practice_player_can_fire(100)
 c.practice_player_damage[8] = 999
+assert c.practice_player_can_fire(100)
+c.practice_player_damage = {2: 999}
 c.last_tool_use = -100
-c.last_special_shot = 99.9
+c.last_special_shot = 97.9
 with patch("time.monotonic",return_value=100):
     c.use_practice_tool(e.pb_uint(1,3000))
     c.use_practice_tool(e.pb_uint(1,3000))
@@ -66,4 +68,4 @@ assert not damage
 c.tick_practice_mines(100.6)
 assert damage==[(0,1,5000)] and not c.practice_mines
 assert any(p[2:4]==bytes((52,112)) for p in sent)
-print("PASS disabled weapon, cleanse, mine placement, cooldown, trigger, friendly immunity")
+print("PASS barrel damage, silence, cleanse, mine placement, cooldown, trigger, friendly immunity")

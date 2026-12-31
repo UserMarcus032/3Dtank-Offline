@@ -37,13 +37,25 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    c.update_practice_visibility(now)
    c.update_practice_capture(now)
   print('elapsed',round(time.monotonic()-start,3),'distance',[round(e['planar_distance'](b.spawn,b.position)) for b in c.practice_bots.values()])
-  c.practice_bots[max(c.practice_bots)].kills=3
-  assert c.practice_winning_camp()==(3 if seq==2 else 1)
+  c.practice_kills=c.practice_damage_done=0
+  for bot in c.practice_bots.values():
+   bot.kills=bot.damage=0
+  scored=c.practice_bots[max(c.practice_bots)]
+  scored.kills=3
+  assert c.practice_winning_camp()==scored.camp
   report=c.practice_settlement_frame()
   summary=e['required_field'](report[4:],1,2)
   assert e['required_field'](summary,3,0)==scene
   assert e['required_field'](summary,6,0)==(5 if seq==2 else 1)
-  assert len(c.practice_bots)==(5 if seq==2 else 3)
+  if rule=='encounter':
+   assert len(c.practice_bots)==2*e['ENCOUNTER_TEAM_SIZE']-1
+   assert all(bot.loadout['paint']==0 for bot in c.practice_bots.values())
+  elif rule=='three':
+   assert len(c.practice_bots)==5
+  else:
+   assert len(c.practice_bots)==2*c.capture_team_size-1
+   if scene in (50,77,88):
+    assert c.capture_team_size in (3,7)
   if seq==2:
    c.practice_bots[1].kills=3
    c.practice_bots[1].damage=999999
@@ -56,7 +68,6 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     for pos in pair:
      r=c.practice_geometry.route(pos,c.practice_geometry.point(235,195),1.6)
      assert r and c.inside_practice_flag(r[-1]),r[-1:]
-  c.send_practice_summary()
   if seq<4: assert c.inside_practice_flag((233,0,194))==(seq==0)
   if seq>=4:
    assert bool(c.flag_center)==(rule=='capture')

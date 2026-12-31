@@ -1,4 +1,8 @@
 {
+ "biochemical": {
+  "scene": 52,
+  "battle_seconds": 300
+ },
  "rotation": [
   "airport",
   "lake",
@@ -48,7 +52,7 @@
   ],
   "scene099": [
    99,
-   "capture"
+   "encounter"
   ],
   "scene061": [
    61,

@@ -9,7 +9,7 @@ with tempfile.TemporaryDirectory(dir='.') as d:
  s=load()
  f=e.required_field
  def member(std,level=1,selected=False):
-  return dict(std=std,level=level,advanced=0,slots=0,selected=selected,skills=[],exp=0)
+  return e.new_crew_member(std,level,selected=selected)
  def req(*ids):
   return e.pb_bytes(1,'localcrew10')+b''.join(e.pb_bytes(2,i) for i in ids)+e.pb_uint(3,0)
  def snapshot():
@@ -56,7 +56,50 @@ with tempfile.TemporaryDirectory(dir='.') as d:
    if num>1:reject(*([ids[0]]*num))
    s.crew_request(8,req(*ids),out.append)
    m=s.crew['members']['localcrew10']
-   assert m['advanced']==m['slots']==len(set(v[3] for v in m['skills']))==stage+1
+   assert m['advanced']==stage+1
+   assert m['slots']==len(set(v[3] for v in m['skills']))==stage+1+int(std in e.CREW_INNATE_SKILLS)
   assert s.medals==s.balances[0]==0
   reject()
  print('PASS 51 x 4 stages, live request format, replay, validation, rollback, save')
+
+ for std,skill in e.CREW_INNATE_SKILLS.items():
+  fresh=e.new_crew_member(std)
+  assert fresh['advanced']==0 and fresh['slots']==1 and fresh['skills']==[[0,skill,1,0]]
+  assert s.crew_skill_group(fresh['skills'][0])==s.crew_catalog['skills'][str(skill)]['1']
+  assert e.decode_crew_member(f(e.encode_crew_members({'fresh':fresh}),1,2))[1]==fresh
+  try:s.wash_crew(9,'fresh',fresh,e.pb_uint(2,skill))
+  except ValueError:pass
+  else:raise AssertionError('innate skill allowed to reroll')
+  legacy=member(std,80)
+  legacy.update(advanced=4,slots=4,skills=[[i,skill_id,80,group] for i,(skill_id,group)
+                in enumerate(((17,205),(411,261),(25,206),(412,262)))])
+  s.crew['members']={'legacy':legacy}
+  s.crew['wash']={'legacy':[0,17,26]}
+  s.save()
+  migrated=load()
+  upgraded=migrated.crew['members']['legacy']
+  assert upgraded['advanced']==4 and upgraded['slots']==5
+  assert upgraded['skills']==[[0,skill,80,0]]+[[i+1,*row[1:]] for i,row in enumerate(legacy['skills'])]
+  assert migrated.crew['wash']['legacy']==[1,17,26]
+  migrated.save()
+  assert load().crew==migrated.crew
+  naked=s.calculate_battle_loadout("117",0,(),{}, {})
+  equipped=s.calculate_battle_loadout("117",0,(),{'fresh':e.new_crew_member(std,80)}, {})
+  if skill==19:
+   assert equipped['crew_passives'][19]==80
+  elif skill==31:
+   assert equipped['prop'][20]==int(naked['prop'][20]*1.2995)
+  elif skill==33:
+   assert equipped['prop'][2]==int(naked['prop'][2]*.8164)
+ print('PASS innate skill acquisition, battle properties, manual wash protection and idempotent legacy migration')
+
+ for std,skill in ((3503,23),(3527,30),(3530,32)):
+  original=e.new_crew_member(std,80)
+  duplicate=e.deepcopy(original)
+  duplicate.update(advanced=1, slots=2)
+  duplicate['skills'].append([1,skill,80,s.crew_catalog['skills'][str(skill)]['80']])
+  single=s.calculate_battle_loadout("117",0,(),{'crew':original}, {})
+  double=s.calculate_battle_loadout("117",0,(),{'crew':duplicate}, {})
+  for key in ('prop','crew_passives','crew_resistances'):
+   assert single[key]==double[key]
+ print('PASS previously unlocked copies remain in the roster without stacking battle effects')

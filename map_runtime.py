@@ -13,15 +13,39 @@ from practice_world import PracticeGeometry, map052_geometry
 
 
 # Every 20 admissions. Rotate the remainder across bags for equal scene shares.
-MATCH_SLOTS = {"capture": 13, "encounter": 2, "three": 5}
+MATCH_SLOTS = {"capture": 9, "capture_3v3": 4, "encounter": 2, "three": 5}
+ENCOUNTER_ENTRY = 75
+BIOCHEMICAL_ENTRY = 3
+LARGE_CAPTURE_SCENES = frozenset((50, 77, 88))
+
+
+def match_config():
+    config = json.loads(Path(__file__).with_name('practice-modes.json').read_text(encoding='utf-8-sig'))
+    for key in tuple(config["rotation"]):
+        scene, rule = config["matches"][key]
+        if rule == "capture":
+            variant = key + "_3v3"
+            config["matches"][variant] = [scene, "capture_3v3"]
+            config["rotation"].append(variant)
+    return config
 
 
 def next_match(history, requested=0, forced=52):
-    config = json.loads(Path(__file__).with_name('practice-modes.json').read_bytes())
+    config = match_config()
+    if requested == BIOCHEMICAL_ENTRY:
+        return 0, dict(history)
     pool = config["rotation"]
-    if requested == 5 or forced in (50,83):
-        return 0, dict(history,last=forced if forced in (50,83) else 50)
-    previous = history if history.get("pool")==pool else {}
+    if requested == ENCOUNTER_ENTRY:
+        choices = [key for key in pool if config["matches"][key][1] == "encounter"]
+        previous = history.get("encounter_last")
+        key = random.choice([key for key in choices if key != previous] or choices)
+        return pool.index(key), dict(history, encounter_last=key)
+    if requested in (4, 5):
+        return pool.index('three'), dict(history, last=50)
+    if forced in (50, 83):
+        return 0, dict(history, last=forced)
+    mode_layout = {key: config["matches"][key][1] for key in pool}
+    previous = history if history.get("pool") == pool and history.get("modes") == mode_layout else {}
     queues = dict(previous.get("queues",{}))
     pending = list(previous.get("pending",[]))
     if not pending:
@@ -47,19 +71,31 @@ def next_match(history, requested=0, forced=52):
     mandatory = [k for k in choices if counts[scenes[k]] * 2 > len(pending)]
     key = random.choice(mandatory or choices)
     pending.remove(key)
-    return pool.index(key), {"last": scenes[key], "pending": pending, "pool": pool, "queues": queues}
+    return pool.index(key), {**history, "last": scenes[key], "pending": pending,
+                             "pool": pool, "modes": mode_layout, "queues": queues}
 
 
 def select_match(sequence, requested=0, forced=52):
-    config = json.loads(Path(__file__).with_name('practice-modes.json').read_text(encoding='utf-8-sig'))
+    config = match_config()
+    if requested == BIOCHEMICAL_ENTRY:
+        settings = config["biochemical"]
+        scene = settings["scene"]
+        return scene, "biochemical", {**config["maps"][str(scene)], **settings}
     rotation = config['rotation']
     if not rotation:
         raise ValueError('empty rotation')
-    key = {50:'airport',83:'lake'}.get(forced) or {5:'three'}.get(requested) or rotation[sequence % len(rotation)]
+    key = rotation[sequence % len(rotation)]
+    if requested != ENCOUNTER_ENTRY:
+        key = ('three' if requested in (4, 5) else {50:'airport',83:'lake'}.get(forced)) or key
     scene, rule = config['matches'][key]
     if scene in config.get('arena_only',[]) or rule not in MATCH_SLOTS:
         raise ValueError('unsupported map/mode')
-    return scene, rule, config['maps'][str(scene)]
+    data = config["maps"][str(scene)]
+    if rule in ("capture", "capture_3v3") and scene in LARGE_CAPTURE_SCENES:
+        return scene, "capture", {**data, "team_size": random.choice((3, 7))}
+    if rule == "capture_3v3":
+        return scene, "capture", {**data, "team_size": 3}
+    return scene, rule, data
 
 
 class Terrain(PracticeGeometry):

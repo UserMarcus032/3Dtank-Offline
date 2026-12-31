@@ -212,11 +212,40 @@ class PracticeGeometry:
         return []
 
 
-@lru_cache(maxsize=1)
-def map052_geometry():
+class BiochemicalGeometry(PracticeGeometry):
+    def __init__(self, data):
+        super().__init__(data)
+        self.perimeter = []
+        middle = (self.width / 2, 0, self.width / 2)
+        for center, inverse, half, _ in self.boxes:
+            # The eight outer-wall colliders share the same long dimension.
+            dimensions = [2 * h / math.sqrt(dot(row, row)) for h, row in zip(half, inverse)]
+            if max(dimensions) < 100:
+                continue
+            row = inverse[2]
+            norm = math.hypot(row[0], row[2])
+            inward = (row[0] / norm, 0, row[2] / norm)
+            if dot(subtract(middle, center), inward) < 0:
+                inward = tuple(-value for value in inward)
+            self.perimeter.append((center, inward, half[2] / norm))
+        if len(self.perimeter) != 8:
+            raise ValueError("052 biochemical perimeter must have eight walls")
+
+    def contains(self, point, clearance=0):
+        return all(dot(subtract(point, center), inward) >= thickness + clearance
+                   for center, inward, thickness in self.perimeter)
+
+    def clear_path(self, start, end, clearance=0):
+        return (self.contains(start, clearance) and self.contains(end, clearance)
+                and super().clear_path(start, end, clearance))
+
+
+@lru_cache(maxsize=2)
+def map052_geometry(biochemical=False):
     # Derived from the existing scene's enabled layer 11/12 colliders in level3.
     path = Path(__file__).with_name("practice-map052.json")
-    return PracticeGeometry(json.loads(path.read_bytes()))
+    geometry = BiochemicalGeometry if biochemical else PracticeGeometry
+    return geometry(json.loads(path.read_bytes()))
 
 
 @dataclass
@@ -291,6 +320,8 @@ class PracticeBot:
     flag_patrol: tuple[tuple, tuple] | None = None
     flag_patrol_retry_at: float = 0.0
     blind_wandering: bool = False
+    encounter_retreating: bool = False
+    encounter_heal_at: float | None = None
     kills: int = 0
     deaths: int = 0
     damage: int = 0

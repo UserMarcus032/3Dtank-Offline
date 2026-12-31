@@ -54,3 +54,31 @@ with tempfile.TemporaryDirectory(dir='.') as d:
    a=s.bot_battle_loadout(tier,'test',c.practice_geometry.hulls)
    assert a['tier']==tier and a['shape'] not in (1010002,1020004,1032003) and not 500<=a['standard']<=530
  print('PASS non-mutation 210 picks')
+
+ # Match the original slowdown shell table and its expiry on both target types.
+ assert e.SLOW_SHELL_ITEM in offers and e.SLOW_SHELL_ITEM in e.PRACTICE_AMMO_TYPES
+ now=time.monotonic()
+ damage=[]
+ c.apply_practice_damage=lambda source,target,amount,at: damage.append(amount) or True
+ for target in (0,1):
+  source=1-target
+  c.cleanse_practice_unit(target,now)
+  before=c.practice_property(target,18,now)
+  assert before>0
+  c.resolve_practice_shell(source,target,0,0,now)
+  c.resolve_practice_shell(source,target,0,e.SLOW_SHELL_ITEM,now)
+  assert damage[-1]==max(1,damage[-2]*30//100)
+  assert c.practice_effects(target)[e.SLOW_SHELL_ITEM]==now+5
+  assert c.practice_property(target,18,now+4.99)==round(before*0.25)
+  assert c.practice_property(target,18,now+5)==before
+  c.cleanse_practice_unit(target,now+1)
+  assert c.practice_property(target,18,now+1)==before
+ print('PASS slowdown shell damage, movement penalty, expiry and cleanse for player and bot')
+ c.send=lambda packet, **kw: notices.append(packet)
+ notices=[]
+ c.last_tool_use=c.last_special_shot=float('-inf')
+ c.use_practice_tool(e.pb_uint(1,e.FIRE_EXTINGUISHER_ITEM))
+ c.use_practice_tool(e.pb_uint(1,2020))
+ assert not notices
+ assert c.practice_tool_ready_at.get(e.FIRE_EXTINGUISHER_ITEM) is None
+ print('PASS ineligible tools do not consume inventory or emit a message')
