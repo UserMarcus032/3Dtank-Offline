@@ -7212,8 +7212,7 @@ class Conn:
         if simple_combat:
             flank_goal = retreat_goal = None
         elif ranged_support:
-            bot.flank_target = bot.retreat_target = bot.blocked_since = None
-            bot.escape_until = bot.replan_at = 0
+            bot.flank_target = bot.retreat_target = None
             flank_goal, retreat_goal = None, self.duel_support_goal(bot, enemy, clearance)
         else:
             flank_goal, retreat_goal = (None, None) if bot.flag_role or not enemy else self.practice_close_maneuver(
@@ -7274,7 +7273,7 @@ class Conn:
         if holding_flag:
             bot.target, bot.navigation_goal = target, flag_goal or bot.position
             bot.path = [flag_goal] if flag_goal is not None else []
-        elif ranged_support:
+        elif ranged_support and now >= bot.escape_until:
             bot.target, bot.navigation_goal = target, aim
             bot.path = [] if aim == bot.position else [aim]
         elif direct_pursuit:
@@ -7322,10 +7321,14 @@ class Conn:
         reverse_heading = (heading + 180) % 360
         if not enemy and search_goal and not bot.blind_wandering:
             facing_enemy = angle_to(bot.position, search_goal)
-        if not simple_combat and bot.path and (enemy or search_goal) and abs(angle_delta(facing_enemy, heading)) > (85 if bot.velocity < 0 else 95):
+        if escaping:
+            if abs(angle_delta(bot.yaw, heading)) > (85 if bot.velocity < 0 else 100):
+                heading = reverse_heading
+                forward = False
+        elif not simple_combat and bot.path and (enemy or search_goal) and abs(angle_delta(facing_enemy, heading)) > (85 if bot.velocity < 0 else 95):
             heading = reverse_heading
             forward = False
-        elif (bot.path and not enemy and (escaping or cover_goal or flag_goal is not None)
+        elif (bot.path and not enemy and (cover_goal or flag_goal is not None)
               and abs(angle_delta(bot.yaw, heading)) > (85 if bot.velocity < 0 else 100)
               and not search_goal):
             heading = reverse_heading
@@ -7348,9 +7351,10 @@ class Conn:
         moved = stride != 0 and all(2 <= coordinate <= self.map_width - 2 for coordinate in (point[0], point[2]))
         if holding_flag:
             moved = moved and self.inside_practice_flag(point)
-        touching_target = False
+        touching_target = blocked_elsewhere = False
         if moved:
             moved = self.practice_geometry.clear_path(bot.position, point, clearance)
+            blocked_elsewhere = not moved
             current = hull_footprint(bot.position, previous_yaw, self.practice_hull(bot.index))
             candidate = hull_footprint(point, bot.yaw, self.practice_hull(bot.index))
             for index, _, position, yaw in self.practice_units(include_wrecks=self.map_mode != BIOCHEMICAL_ENTRY):
@@ -7358,16 +7362,18 @@ class Conn:
                     continue
                 other = hull_footprint(position, yaw, self.practice_hull(index))
                 current_gap, next_gap = footprint_gap(current, other), footprint_gap(candidate, other)
-                if close_pursuit and index == target and current_gap <= 0.75 and moved:
-                    touching_target = True
                 if next_gap < min(0.08, current_gap):
+                    if close_pursuit and index == target and current_gap <= 0.75:
+                        touching_target = True
+                    else:
+                        blocked_elsewhere = True
                     moved = False
         if moved:
             bot.position = self.practice_geometry.point(point[0],point[2]) if self.map_sites else point
             bot.blocked_since = None
         elif stride:
             bot.velocity = 0
-            if touching_target:
+            if touching_target and not blocked_elsewhere:
                 bot.blocked_since = None
             elif bot.blocked_since is None:
                 bot.blocked_since = now

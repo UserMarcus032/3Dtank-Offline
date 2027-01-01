@@ -22,7 +22,7 @@ def manifest(data):
     off=i+36+j*20
     k=names[struct.unpack_from('<I',b,off+4)[0]]
     val=struct.unpack_from('<I',b,off+16)[0]
-    if tag=='manifest' and k=='versionCode':print('version',val);struct.pack_into('<I',b,off+16,val+25)
+    if tag=='manifest' and k=='versionCode':print('version',val);struct.pack_into('<I',b,off+16,val+29)
     if tag=='uses-sdk' and k in ['minSdkVersion','targetSdkVersion']:struct.pack_into('<I',b,off+16,21 if k=='minSdkVersion' else 26)
     if tag=='uses-permission' and k=='name':
      skip=names[val] not in ['android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.WAKE_LOCK']

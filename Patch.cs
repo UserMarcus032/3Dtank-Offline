@@ -4,6 +4,13 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 class Patch{
  static void Main(string[] args){
+  if(args.Length==3 && args[0]=="--crew-quota"){
+   using(var client=ModuleDefinition.ReadModule(args[1])){
+    PatchCrewQuota(client);
+    client.Write(args[2]);
+   }
+   return;
+  }
   if(args.Length==3 && args[0]=="--magazine-launch"){
    using(var client=ModuleDefinition.ReadModule(args[1])){
     PatchMagazineMiss(client);
@@ -141,6 +148,8 @@ class Patch{
   PatchBioFireTiming(m);
   PatchRankProgress(m);
   PatchWarehouseCards(m);
+  PatchCrewQuota(m);
+  PatchPaintCountdown(m,type);
   PatchCombat(m);
   PatchTankFireSound(m);
   PatchJoystickTouchOwnership(m);
@@ -226,6 +235,72 @@ class Patch{
   il.InsertBefore(takeOwner,il.Create(OpCodes.Ldloca_S,touch));
   il.InsertBefore(takeOwner,il.Create(OpCodes.Call,(MethodReference)phase.Operand));
   il.InsertBefore(takeOwner,il.Create(OpCodes.Brtrue,useOwner));
+ }
+
+ static void PatchPaintCountdown(ModuleDefinition m,TypeDefinition helper){
+  var panel=m.GetType("TankUnity.OnPaintUpdateDate");
+  var refresh=panel.Methods.Single(x=>x.Name=="RefreshListTime");
+  var recalculate=helper.Methods.Single(x=>x.Name=="RefreshPaintCountdown");
+  refresh.Body.Instructions.Clear();
+  refresh.Body.Variables.Clear();
+  var il=refresh.Body.GetILProcessor();
+  il.Emit(OpCodes.Call,recalculate);
+  il.Emit(OpCodes.Ret);
+
+  var close=panel.Methods.Single(x=>x.Name=="Close");
+  var stamps=close.Body.Instructions.Where(x=>x.OpCode==OpCodes.Ldsfld &&
+    x.Operand is FieldReference && ((FieldReference)x.Operand).Name=="mCloseTime").ToArray();
+  if(stamps.Length!=3)throw new Exception("Unexpected paint close timestamp");
+  foreach(var stamp in stamps){
+   var end=stamp;
+   while(end!=null && end.OpCode!=OpCodes.Stelem_I4)end=end.Next;
+   if(end==null)throw new Exception("Missing paint close timestamp store");
+   for(var op=stamp;op!=end.Next;op=op.Next){op.OpCode=OpCodes.Nop;op.Operand=null;}
+  }
+  stamps[0].OpCode=OpCodes.Call;
+  stamps[0].Operand=helper.Methods.Single(x=>x.Name=="MarkPaintPanelClosed");
+
+  var card=m.GetType("TankUnity.PaintItem");
+  var data=m.GetType("TankUnity.PaintItemData");
+  var buyType=data.Fields.Single(x=>x.Name=="buytype");
+  var itemData=card.Fields.Single(x=>x.Name=="mData");
+  var expire=card.Methods.Single(x=>x.Name=="ChangeButtonTimeOver");
+  var timeStore=expire.Body.Instructions.Single(x=>x.OpCode==OpCodes.Stfld &&
+    x.Operand is FieldReference && ((FieldReference)x.Operand).Name=="time");
+  if(timeStore.Previous.OpCode!=OpCodes.Ldc_I4_0)throw new Exception("Unexpected expired paint sentinel");
+  timeStore.Previous.OpCode=OpCodes.Ldc_I4_M1;
+  il=expire.Body.GetILProcessor();
+  var ret=expire.Body.Instructions.Last();
+  il.InsertBefore(ret,il.Create(OpCodes.Ldarg_0));
+  il.InsertBefore(ret,il.Create(OpCodes.Ldfld,itemData));
+  il.InsertBefore(ret,il.Create(OpCodes.Ldc_I4_0));
+  il.InsertBefore(ret,il.Create(OpCodes.Stfld,buyType));
+
+  var init=card.Methods.Single(x=>x.Name=="Init");
+  var selection=init.Body.Instructions.Single(x=>x.OpCode==OpCodes.Ldsfld &&
+    x.Operand is FieldReference && ((FieldReference)x.Operand).Name=="sCurItemID");
+  var selectedWrite=init.Body.Instructions.SkipWhile(x=>x!=selection).First(x=>x.OpCode==OpCodes.Stfld &&
+    x.Operand is FieldReference && ((FieldReference)x.Operand).Name=="buytype");
+  il=init.Body.GetILProcessor();
+  il.InsertBefore(selection,il.Create(OpCodes.Ldarg_1));
+  il.InsertBefore(selection,il.Create(OpCodes.Ldfld,buyType));
+  il.InsertBefore(selection,il.Create(OpCodes.Brfalse,selectedWrite.Next));
+ }
+
+ static void PatchCrewQuota(ModuleDefinition m){
+  // These click handlers checked a calendar-day cache in PlayerPrefs.
+  // The offline depot enforces the daily limits and the 06:00 Beijing reset.
+  foreach(var binding in new[]{
+    new{Type="MemberZhaomuItemUI", Method="OnBuyBtnPressFunc", Field="bujiOne"},
+    new{Type="MemberZhaomuItemUI", Method="OnBuyBtnPressFunc", Field="bujiTen"},
+    new{Type="MembersSkillXilianItem", Method="OnClickXiLian", Field="skillOne"}
+  }){
+   var method=m.GetType("TankUnity."+binding.Type).Methods.Single(x=>x.Name==binding.Method);
+   var cachedCount=method.Body.Instructions.Single(i=>i.OpCode==OpCodes.Ldsfld &&
+      i.Operand is FieldReference && ((FieldReference)i.Operand).Name==binding.Field);
+   cachedCount.OpCode=OpCodes.Ldc_I4_1;
+   cachedCount.Operand=null;
+  }
  }
 
  static void PatchWarehouseCards(ModuleDefinition m){

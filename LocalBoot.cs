@@ -6,8 +6,34 @@ using ICSharpCode.SharpZipLib.Zip;
 public static partial class LocalBoot {
  static AndroidJavaObject process;
  static int port;
+ static long paintPanelClosedAt;
+
+ public static void MarkPaintPanelClosed(){
+    paintPanelClosedAt=DateTime.UtcNow.Ticks;
+ }
+
+ public static void RefreshPaintCountdown(){
+    long closedAt=paintPanelClosedAt;
+    paintPanelClosedAt=0;
+    UpdatePaintCountdown(closedAt,DateTime.UtcNow.Ticks);
+ }
+
+ static void UpdatePaintCountdown(long closedAt,long now){
+    var items=TankUnity.OnPaintUpdateDate.sPaintItemData;
+    if(items==null || closedAt<=0 || now<=closedAt)return;
+    long seconds=(now-closedAt)/TimeSpan.TicksPerSecond;
+    foreach(var item in items){
+      if(item.time<=0)continue; // Permanent and unowned entries are sentinels.
+      if(seconds>=item.time){
+        item.time=-1;
+        item.buytype=0;
+      }else{
+        item.time-=(int)seconds;
+      }
+    }
+ }
  static void Unpack(string dir,string apk){
-    string marker=dir+"/build-arm-crew-donor-xp";
+    string marker=dir+"/build-arm-alpha20";
     if(File.Exists(marker)&&File.Exists(dir+"/bin/python3.13"))return;
     Directory.CreateDirectory(dir);
     ZipFile z=new ZipFile(apk);

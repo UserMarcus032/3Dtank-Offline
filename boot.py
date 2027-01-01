@@ -10,9 +10,9 @@ def watch():
 threading.Thread(target=watch,daemon=True).start()
 # Before the first upgrade write, keep the original save in private app storage.
 def backup_for_upgrade():
- marker='upgrade-arm13.done'
+ marker='upgrade-arm20.done'
  save='parts-state.json'
- backup='parts-state.before-arm13.json'
+ backup='parts-state.before-arm20.json'
  if os.path.exists(marker):return
  if os.path.isfile(save) and not os.path.exists(backup):
   with open(save,'rb') as src,open(backup+'.tmp','wb') as dst:

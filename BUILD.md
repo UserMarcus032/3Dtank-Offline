@@ -1,4 +1,4 @@
-# ARM Alpha 13 构建说明
+# ARM Alpha 20 构建说明
 
 使用 Astral python-build-standalone 20261211 的 cpython-3.13.18+20261211-aarch64-unknown-linux-musl-noopt+static-full.tar.zst，压缩包 SHA256 为 49da3cea1e25472c037026a40166d589803d482f34c5004f1b1534883c494a06。保留 python/install 和 python/licenses 目录结构。
 
@@ -20,7 +20,7 @@ boot.py 由 LocalBoot.cs 启动。localgame.py 处理车库、战斗及存档，
 2. 准备 Mono.Cecil.dll 0.11.5、Google apksig.jar 8.7.3、JDK 和 .NET Framework 4 的 csc.exe。按需修改 sign.ps1 的 JDK 路径。
 3. 在 python/install 下放置静态 ARM64 Linux musl CPython 3.13 的 bin/python3.13 和 lib/python3.13，将许可文本置于 python/licenses/*.txt。测试用解释器 SHA256 为 827FDA778E9BCE2065B9DBA1EE83B427A3D12B90C570E814400E41E47B6CE512。
 4. 用 keytool 生成自己的 PKCS12 文件 alpha.p12，别名 alpha。将同一密码仅通过当前进程环境变量 BUILD_PASS 提供。勿提交密钥、密码或运行时存档。自签包无法覆盖其他签名的同包名安装。
-5. 在 PowerShell 中逐行执行，遇到错误立即停止。更新内置服务时同时更新 LocalBoot.cs 的 build-arm13 标记。
+5. 在 PowerShell 中逐行执行，遇到错误立即停止。更新内置服务时同时更新 LocalBoot.cs 的 build-arm-alpha20 标记。
 
         csc.exe /nostdlib /noconfig /target:library /r:mscorlib.dll,System.dll,UnityEngine.dll,ICSharpCode.SharpZipLib.dll,Assembly-CSharp.dll,precompileArenaRoom.dll,protobuf-net.dll LocalBoot.cs
         csc.exe /r:Mono.Cecil.dll Patch.cs
@@ -29,7 +29,7 @@ boot.py 由 LocalBoot.cs 启动。localgame.py 处理车库、战斗及存档，
         python -B pack.py
         ./sign.ps1
         csc.exe /r:Mono.Cecil.dll,ICSharpCode.SharpZipLib.dll Verify.cs
-        ./Verify.exe Offline-Alpha13-ARM.apk
+        ./Verify.exe Offline-Alpha20-ARM.apk
         python -B verify.py
 
 SHA256SUMS.txt 仅对应发布的测试包。自行构建的签名和文件时间会改变校验值。
